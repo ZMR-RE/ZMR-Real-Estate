@@ -34,6 +34,7 @@ tr.row{cursor:pointer}tr.row:hover{background:#f3f7fd}
  td{border:0;padding:3px 0;display:flex;justify-content:space-between;gap:10px;white-space:normal}
  td.n{text-align:right}td[data-l]::before{content:attr(data-l);color:#697586;font-size:12px}
  td.hide-m{display:none}
+ .drawer table{display:table}.drawer tbody{display:table-row-group}.drawer tr{display:table-row;border:0;padding:0;margin:0}.drawer td,.drawer th{display:table-cell;padding:6px 4px}
 }
 </style></head><body><div class="wrap">
 <div class="banner">PICTURE for approval, not the built page. Sample data only: unit codes, made-up amounts, made-up last 4. Nothing here sends, pays or posts anything. The owner sends every tenant message; the view only shows draft state.</div>
@@ -49,8 +50,8 @@ tr.row{cursor:pointer}tr.row:hover{background:#f3f7fd}
 <div class="cards" id="cards"></div>
 <div id="nd"></div>
 <div class="scroll"><table><thead><tr>
-<th>Period key</th><th>Unit</th><th>Invoice no.</th><th class="n">Due (frozen)</th><th class="n">Paid</th><th class="n">Balance</th><th>Status</th><th>Zelle date</th><th>Last 4</th><th>Receipt no.</th><th>Invoice</th><th>Receipt</th><th>Late notice</th><th>Telegram</th><th>Sent by owner</th></tr></thead><tbody id="tb"></tbody></table></div>
-<div class="hint">Click a row for charge lines and notes. Status is computed: Paid when paid covers due; Partial when some is paid; Late when a balance remains after the due day (the 1st) plus the grace period; otherwise Due. Balance carries forward within a unit only. There is no total across entities by design.</div>
+<th>Period key</th><th>Unit</th><th>Invoice no.</th><th class="n">Due (frozen)</th><th class="n">Paid</th><th class="n">Balance</th><th>Status</th><th>Zelle date</th><th>Last 4</th><th>Receipt no.</th><th>Invoice</th><th>Receipt</th><th>Late notice</th><th>Telegram</th></tr></thead><tbody id="tb"></tbody></table></div>
+<div class="hint">Click a row for charge lines and notes. Status is computed: Paid when paid covers due; Partial when some is paid; Late when a balance remains after the due day (the 1st) plus the grace period; otherwise Due. Balance carries forward within a unit only. There is no total across entities by design. The 5-day grace is a placeholder until checked against signed leases, so Late is illustrative. All paid shows only when every unit of the entity is Paid and no decision is waiting.</div>
 </div>
 <div class="drawer" id="dr"></div>
 <script>
@@ -58,33 +59,33 @@ const AS_OF="2026-12-03", GRACE=5; // sample grace; the real value comes from th
 const ENT={"W":{name:"5336 entity",units:["5336-U1","5336-U2","5336-B"]},"P":{name:"2169 entity",units:["2169-A"]}};
 const CH={"5336-U1":[["Rent",2400],["Water share",75],["Parking",75]],"5336-U2":[["Rent",2600],["Water share",75],["Parking",75]],"5336-B":[["Rent, utilities included",1200]],"2169-A":[["Rent",2500],["Pest share",60]]};
 const SUM=a=>a.reduce((s,x)=>s+x[1],0);
-// unit, month, paid, zelleDate, last4, receipt, invDraft, rcpDraft, lateDraft, telegram, sentDate
+// unit, month, paid, zelleDate, last4, receipt, invoice, receipt msg, late msg (none | drafted | sent:date), telegram time
 const R=[
-["5336-U1","2026-10",2550,"2026-10-01","4821","R-1041","sent","sent","none","2026-10-01 08:12","2026-10-02"],
-["5336-U2","2026-10",2750,"2026-10-02","7715","R-1042","sent","sent","none","2026-10-02 09:40","2026-10-03"],
-["5336-B","2026-10",1200,"2026-10-01","3390","R-1043","sent","sent","none","2026-10-01 18:05","2026-10-02"],
-["2169-A","2026-10",2560,"2026-10-01","9052","R-1044","sent","sent","none","2026-10-01 07:55","2026-10-01"],
-["5336-U1","2026-11",2550,"2026-11-01","4821","R-1051","sent","sent","none","2026-11-01 08:03","2026-11-01"],
-["5336-U2","2026-11",1750,"2026-11-03","7715","","sent","none","drafted","2026-11-09 10:20",""],
-["5336-B","2026-11",0,"","","","sent","none","drafted","2026-11-09 10:22",""],
-["2169-A","2026-11",2560,"2026-11-02","9052","R-1052","sent","sent","none","2026-11-02 12:30","2026-11-02"],
-["5336-U1","2026-12",2550,"2026-12-01","4821","R-1061","sent","drafted","none","2026-12-01 08:15",""],
-["5336-U2","2026-12",1000,"2026-12-02","7715","","sent","none","none","2026-12-02 11:00",""],
-["5336-B","2026-12",0,"","","","drafted","none","none","",""],
-["2169-A","2026-12",2560,"2026-12-01","9052","R-1062","sent","sent","none","2026-12-01 07:58","2026-12-01"]];
+["5336-U1","2026-10",2550,"2026-10-01","4821","R-1041","sent:2026-10-01","sent:2026-10-02","none","2026-10-01 08:12"],
+["5336-U2","2026-10",2750,"2026-10-02","7715","R-1042","sent:2026-10-01","sent:2026-10-03","none","2026-10-02 09:40"],
+["5336-B","2026-10",1200,"2026-10-01","3390","R-1043","sent:2026-10-01","sent:2026-10-02","none","2026-10-01 18:05"],
+["2169-A","2026-10",2560,"2026-10-01","9052","R-1044","sent:2026-10-01","sent:2026-10-01","none","2026-10-01 07:55"],
+["5336-U1","2026-11",2550,"2026-11-01","4821","R-1051","sent:2026-11-01","sent:2026-11-01","none","2026-11-01 08:03"],
+["5336-U2","2026-11",1750,"2026-11-03","7715","","sent:2026-11-01","none","drafted","2026-11-09 10:20"],
+["5336-B","2026-11",0,"","","","sent:2026-11-01","none","drafted","2026-11-09 10:22"],
+["2169-A","2026-11",2560,"2026-11-02","9052","R-1052","sent:2026-11-01","sent:2026-11-02","none","2026-11-02 12:30"],
+["5336-U1","2026-12",2550,"2026-12-01","4821","R-1061","sent:2026-12-01","drafted","none","2026-12-01 08:15"],
+["5336-U2","2026-12",1000,"2026-12-02","7715","","sent:2026-12-01","none","none","2026-12-02 11:00"],
+["5336-B","2026-12",0,"","","","drafted","none","none",""],
+["2169-A","2026-12",2560,"2026-12-01","9052","R-1062","sent:2026-12-01","sent:2026-12-01","none","2026-12-01 07:58"]];
 const ROWS=R.map((r,i)=>{const due=SUM(CH[r[0]]);const u=r[0];
  // balance carried within a unit only: earlier unpaid months of the same unit
  const prior=R.slice(0,i).filter(x=>x[0]==u).reduce((s,x)=>s+SUM(CH[u])-x[2],0);
  const bal=prior+due-r[2];const dueDate=r[1]+"-01";
  const late=new Date(AS_OF)>new Date(new Date(dueDate).getTime()+GRACE*864e5);
  const st=r[2]>=due?"Paid":(bal>0&&late?"Late":(r[2]>0?"Partial":"Due"));
- return {key:u+" "+r[1],u,m:r[1],inv:"INV-"+r[1].replace("-","")+"-"+u.split("-")[1],due,paid:r[2],bal,st,zd:r[3],l4:r[4],rc:r[5],di:r[6],dr:r[7],dl:r[8],tg:r[9],sent:r[10],prior}});
+ return {key:u+" "+r[1],u,m:r[1],inv:"INV-"+r[1].replace("-","")+"-"+u.split("-")[1],due,paid:r[2],bal,st,zd:r[3],l4:r[4],rc:r[5],di:r[6],dr:r[7],dl:r[8],tg:r[9],prior}});
 const $=n=>"$"+Number(n).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
 const MN=m=>["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][+m.slice(5)-1]+" "+m.slice(0,4);
 let ent="W";const el=id=>document.getElementById(id);
 el("ent").innerHTML=Object.keys(ENT).map(k=>`<button data-k="${k}">${ENT[k].name}</button>`).join("");
 el("mon").innerHTML=["2026-12","2026-11","2026-10"].map(m=>`<option value="${m}">${MN(m)}</option>`).join("");
-const dp=s=>s==="none"?'<span class="pill d-none">no draft</span>':s==="drafted"?'<span class="pill d-drafted">drafted</span>':'<span class="pill d-sent">sent by owner</span>';
+const dp=s=>s==="none"?'<span class="pill d-none">no draft</span>':s==="drafted"?'<span class="pill d-drafted">drafted</span>':'<span class="pill d-sent">sent '+s.slice(5)+'</span>';
 function draw(){
  document.querySelectorAll("#ent button").forEach(b=>b.classList.toggle("on",b.dataset.k===ent));
  const us=ENT[ent].units;const cur=el("unit").value;
@@ -95,15 +96,17 @@ function draw(){
  const mrows=ROWS.filter(r=>us.includes(r.u)&&r.m===m&&(!u||r.u===u));
  const due=mrows.reduce((s,r)=>s+r.due,0),paid=mrows.reduce((s,r)=>s+r.paid,0),bal=mrows.reduce((s,r)=>s+r.bal,0);
  el("cards").innerHTML=`<div class="c"><div class="l">Charged ${MN(m)}</div><div class="v">${$(due)}</div></div><div class="c"><div class="l">Paid</div><div class="v">${$(paid)}</div></div><div class="c"><div class="l">Balance incl. carried</div><div class="v">${$(bal)}</div></div><div class="c"><div class="l">Units paid</div><div class="v">${mrows.filter(r=>r.st==="Paid").length} of ${mrows.length}</div></div>`;
+ const erows=ROWS.filter(r=>us.includes(r.u)&&r.m===m),open1=(ent==="W"&&m==="2026-12"),ap=erows.length>0&&erows.every(r=>r.st==="Paid")&&!open1;
+ el("entnote").innerHTML+=` <span class="pill ${ap?"Paid":"Due"}">${ap?"All paid":"Not all paid"}</span> for ${MN(m)}${open1?" (1 decision waiting)":""}.`;
  el("nd").innerHTML=(ent==="W"&&m==="2026-12")?`<div class="nd"><b>Needs a decision</b> <span class="pill Partial">1</span><br>1 payment ($500.00, last 4 0000) not matched to a unit. Nothing is booked until the owner answers. All paid stays off while this is open.</div>`:"";
- el("tb").innerHTML=rows.map(r=>`<tr class="row" data-k="${r.key}"><td data-l="Period">${r.key}</td><td data-l="Unit">${r.u}</td><td class="hide-m" data-l="Invoice">${r.inv}</td><td class="n" data-l="Due">${$(r.due)}</td><td class="n" data-l="Paid">${$(r.paid)}</td><td class="n" data-l="Balance">${$(r.bal)}</td><td data-l="Status"><span class="pill ${r.st}">${r.st}</span></td><td class="hide-m">${r.zd||"-"}</td><td class="hide-m">${r.l4?"..."+r.l4:"-"}</td><td class="hide-m">${r.rc||"-"}</td><td class="hide-m">${dp(r.di)}</td><td class="hide-m">${dp(r.dr)}</td><td class="hide-m">${dp(r.dl)}</td><td class="hide-m">${r.tg||"-"}</td><td class="hide-m">${r.sent||"-"}</td></tr>`).join("")||'<tr><td>No rows match these filters.</td></tr>';
- document.querySelectorAll("tr.row").forEach(t=>t.onclick=()=>open(t.dataset.k));
+ el("tb").innerHTML=rows.map(r=>`<tr class="row" tabindex="0" data-k="${r.key}"><td data-l="Period">${r.key}</td><td data-l="Unit">${r.u}</td><td class="hide-m" data-l="Invoice">${r.inv}</td><td class="n" data-l="Due">${$(r.due)}</td><td class="n" data-l="Paid">${$(r.paid)}</td><td class="n" data-l="Balance">${$(r.bal)}</td><td data-l="Status"><span class="pill ${r.st}">${r.st}</span></td><td class="hide-m">${r.zd||"-"}</td><td class="hide-m">${r.l4?"..."+r.l4:"-"}</td><td class="hide-m">${r.rc||"-"}</td><td class="hide-m">${dp(r.di)}</td><td class="hide-m">${dp(r.dr)}</td><td class="hide-m">${dp(r.dl)}</td><td class="hide-m">${r.tg||"-"}</td></tr>`).join("")||'<tr><td>No rows match these filters.</td></tr>';
+ document.querySelectorAll("tr.row").forEach(t=>{t.onclick=()=>open(t.dataset.k);t.onkeydown=e=>{if(e.key==="Enter")open(t.dataset.k)}});
 }
 function open(k){const r=ROWS.find(x=>x.key===k);const d=el("dr");
  d.innerHTML=`<button class="x" onclick="el('dr').classList.remove('open')">Close</button><h2>${r.key}</h2><div class="k">${ENT[Object.keys(ENT).find(e=>ENT[e].units.includes(r.u))].name}</div><p><span class="pill ${r.st}">${r.st}</span></p>
  <table><tr><th>Charge line (frozen at invoice time)</th><th class="n">Amount</th></tr>${CH[r.u].map(c=>`<tr><td>${c[0]}</td><td class="n">${$(c[1])}</td></tr>`).join("")}<tr><th>Amount due</th><th class="n">${$(r.due)}</th></tr></table>
- <p class="k">Carried from earlier months of this unit: ${$(r.prior)}<br>Payment source: Zelle notice dated ${r.zd||"none yet"}, last 4 ${r.l4||"-"}. Payment notices only; the view has no mailbox access.<br>Invoice ${r.inv}: ${dp(r.di)}<br>Receipt ${r.rc||"none"}: ${dp(r.dr)}<br>Late notice: ${dp(r.dl)}</p>
+ <p class="k">Carried from earlier months of this unit: ${$(r.prior)}<br>Payment source: Zelle notice dated ${r.zd||"none yet"}, last 4 ${r.l4||"-"}. Payment notices only; the view has no mailbox access.<br>Invoice ${r.inv}: ${dp(r.di)}<br>Receipt ${r.rc||"none"}: ${dp(r.dr)}<br>Late notice: ${dp(r.dl)}<br>Telegram time: ${r.tg||'-'}</p>
  <p class="k">Drafts are prepared outside this view. Nothing on this page sends a message.</p>`;d.classList.add("open");}
 document.querySelectorAll("#ent button").forEach(b=>b.onclick=()=>{ent=b.dataset.k;el("unit").value="";draw()});
-["mon","unit","st","rng"].forEach(i=>el(i).onchange=draw);draw();
+["mon","unit","st","rng"].forEach(i=>el(i).onchange=draw);draw();document.onkeydown=e=>{if(e.key==="Escape")el("dr").classList.remove("open")};
 </script></body></html>
