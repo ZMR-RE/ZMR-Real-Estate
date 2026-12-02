@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rent log, all units (PICTURE, sample data)</title>
+<style>
+*{box-sizing:border-box}body{font:14px system-ui,sans-serif;margin:0;color:#1f2933;background:#f6f7f9}
+.wrap{max-width:1180px;margin:0 auto;padding:14px}
+.banner{background:#fff3cd;border:1px solid #e0c36a;padding:8px 12px;margin-bottom:12px;border-radius:6px;font-size:12.5px}
+h1{font-size:20px;margin:2px 0 10px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;background:#fff;border:1px solid #dde1e6;border-radius:10px;padding:10px 12px;margin-bottom:12px}
+.bar label{font-size:11px;color:#697586;text-transform:uppercase;letter-spacing:.04em;display:block;margin-bottom:3px}
+select{font:inherit;padding:6px 8px;border:1px solid #c5ccd6;border-radius:6px;background:#fff}
+.seg{display:flex;border:1px solid #c5ccd6;border-radius:8px;overflow:hidden}
+.seg button{font:inherit;border:0;background:#fff;padding:7px 12px;cursor:pointer;border-right:1px solid #c5ccd6}
+.seg button:last-child{border-right:0}.seg button.on{background:#1f4e8c;color:#fff}
+.pill{display:inline-block;padding:2px 9px;border-radius:999px;font-weight:600;font-size:12px;white-space:nowrap}
+.Paid{background:#d9f2dc;color:#17692a}.Partial{background:#fff0c2;color:#7a5a00}.Due{background:#e8ecf1;color:#475467}.Late{background:#fde0dc;color:#9b2c1f}
+.d-none{background:#f0f0f0;color:#777}.d-drafted{background:#dbe8fb;color:#1d4a8a}.d-sent{background:#d9f2dc;color:#17692a}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.c{background:#fff;border:1px solid #dde1e6;border-radius:10px;padding:10px 12px}.c .l{font-size:11px;color:#697586;text-transform:uppercase}.c .v{font-size:22px;font-weight:700}
+.ent{background:#fff;border:1px solid #dde1e6;border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:13px}
+.nd{border:1px solid #e0c36a;background:#fffaf0;border-radius:10px;padding:10px 12px;margin-bottom:12px}
+.scroll{overflow-x:auto;background:#fff;border:1px solid #dde1e6;border-radius:10px}
+table{border-collapse:collapse;width:100%}th,td{padding:7px 8px;text-align:left;border-bottom:1px solid #eef0f3;white-space:nowrap}
+th{font-size:11px;color:#697586;font-weight:600;text-transform:uppercase;position:sticky;top:0;background:#fafbfc}td.n,th.n{text-align:right}
+tr.row{cursor:pointer}tr.row:hover{background:#f3f7fd}
+.hint{font-size:12px;color:#697586;margin:8px 2px}
+.drawer{position:fixed;right:0;top:0;bottom:0;width:min(420px,100%);background:#fff;border-left:1px solid #c5ccd6;box-shadow:-4px 0 16px rgba(0,0,0,.12);padding:16px;overflow:auto;display:none;z-index:5}
+.drawer.open{display:block}.drawer h2{font-size:16px;margin:0 0 4px}.drawer table td,.drawer table th{white-space:normal}
+.x{float:right;border:1px solid #c5ccd6;background:#fff;border-radius:6px;padding:4px 10px;cursor:pointer}
+.k{color:#697586;font-size:12px}
+@media(max-width:700px){
+ .wrap{padding:10px}.scroll{background:none;border:0}
+ table,thead,tbody,tr,td{display:block}thead{display:none}
+ tr.row{background:#fff;border:1px solid #dde1e6;border-radius:10px;margin-bottom:10px;padding:8px 10px}
+ td{border:0;padding:3px 0;display:flex;justify-content:space-between;gap:10px;white-space:normal}
+ td.n{text-align:right}td[data-l]::before{content:attr(data-l);color:#697586;font-size:12px}
+ td.hide-m{display:none}
+}
+</style></head><body><div class="wrap">
+<div class="banner">PICTURE for approval, not the built page. Sample data only: unit codes, made-up amounts, made-up last 4. Nothing here sends, pays or posts anything. The owner sends every tenant message; the view only shows draft state.</div>
+<h1>Rent log</h1>
+<div class="bar">
+ <div><label>Landlord entity (required)</label><div class="seg" id="ent"></div></div>
+ <div><label>Month</label><select id="mon"></select></div>
+ <div><label>Unit</label><select id="unit"></select></div>
+ <div><label>Status</label><select id="st"><option value="">All</option><option>Due</option><option>Paid</option><option>Partial</option><option>Late</option></select></div>
+ <div><label>Show</label><select id="rng"><option value="m">Selected month</option><option value="all">All months</option></select></div>
+</div>
+<div class="ent" id="entnote"></div>
+<div class="cards" id="cards"></div>
+<div id="nd"></div>
+<div class="scroll"><table><thead><tr>
+<th>Period key</th><th>Unit</th><th>Invoice no.</th><th class="n">Due (frozen)</th><th class="n">Paid</th><th class="n">Balance</th><th>Status</th><th>Zelle date</th><th>Last 4</th><th>Receipt no.</th><th>Invoice</th><th>Receipt</th><th>Late notice</th><th>Telegram</th><th>Sent by owner</th></tr></thead><tbody id="tb"></tbody></table></div>
+<div class="hint">Click a row for charge lines and notes. Status is computed: Paid when paid covers due; Partial when some is paid; Late when a balance remains after the due day (the 1st) plus the grace period; otherwise Due. Balance carries forward within a unit only. There is no total across entities by design.</div>
+</div>
+<div class="drawer" id="dr"></div>
+<script>
+const AS_OF="2026-12-03", GRACE=5; // sample grace; the real value comes from the Units tab after lease check
+const ENT={"W":{name:"5336 entity",units:["5336-U1","5336-U2","5336-B"]},"P":{name:"2169 entity",units:["2169-A"]}};
+const CH={"5336-U1":[["Rent",2400],["Water share",75],["Parking",75]],"5336-U2":[["Rent",2600],["Water share",75],["Parking",75]],"5336-B":[["Rent, utilities included",1200]],"2169-A":[["Rent",2500],["Pest share",60]]};
+const SUM=a=>a.reduce((s,x)=>s+x[1],0);
+// unit, month, paid, zelleDate, last4, receipt, invDraft, rcpDraft, lateDraft, telegram, sentDate
+const R=[
+["5336-U1","2026-10",2550,"2026-10-01","4821","R-1041","sent","sent","none","2026-10-01 08:12","2026-10-02"],
+["5336-U2","2026-10",2750,"2026-10-02","7715","R-1042","sent","sent","none","2026-10-02 09:40","2026-10-03"],
+["5336-B","2026-10",1200,"2026-10-01","3390","R-1043","sent","sent","none","2026-10-01 18:05","2026-10-02"],
+["2169-A","2026-10",2560,"2026-10-01","9052","R-1044","sent","sent","none","2026-10-01 07:55","2026-10-01"],
+["5336-U1","2026-11",2550,"2026-11-01","4821","R-1051","sent","sent","none","2026-11-01 08:03","2026-11-01"],
+["5336-U2","2026-11",1750,"2026-11-03","7715","","sent","none","drafted","2026-11-09 10:20",""],
+["5336-B","2026-11",0,"","","","sent","none","drafted","2026-11-09 10:22",""],
+["2169-A","2026-11",2560,"2026-11-02","9052","R-1052","sent","sent","none","2026-11-02 12:30","2026-11-02"],
+["5336-U1","2026-12",2550,"2026-12-01","4821","R-1061","sent","drafted","none","2026-12-01 08:15",""],
+["5336-U2","2026-12",1000,"2026-12-02","7715","","sent","none","none","2026-12-02 11:00",""],
+["5336-B","2026-12",0,"","","","drafted","none","none","",""],
+["2169-A","2026-12",2560,"2026-12-01","9052","R-1062","sent","sent","none","2026-12-01 07:58","2026-12-01"]];
+const ROWS=R.map((r,i)=>{const due=SUM(CH[r[0]]);const u=r[0];
+ // balance carried within a unit only: earlier unpaid months of the same unit
+ const prior=R.slice(0,i).filter(x=>x[0]==u).reduce((s,x)=>s+SUM(CH[u])-x[2],0);
+ const bal=prior+due-r[2];const dueDate=r[1]+"-01";
+ const late=new Date(AS_OF)>new Date(new Date(dueDate).getTime()+GRACE*864e5);
+ const st=r[2]>=due?"Paid":(bal>0&&late?"Late":(r[2]>0?"Partial":"Due"));
+ return {key:u+" "+r[1],u,m:r[1],inv:"INV-"+r[1].replace("-","")+"-"+u.split("-")[1],due,paid:r[2],bal,st,zd:r[3],l4:r[4],rc:r[5],di:r[6],dr:r[7],dl:r[8],tg:r[9],sent:r[10],prior}});
+const $=n=>"$"+Number(n).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const MN=m=>["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][+m.slice(5)-1]+" "+m.slice(0,4);
+let ent="W";const el=id=>document.getElementById(id);
+el("ent").innerHTML=Object.keys(ENT).map(k=>`<button data-k="${k}">${ENT[k].name}</button>`).join("");
+el("mon").innerHTML=["2026-12","2026-11","2026-10"].map(m=>`<option value="${m}">${MN(m)}</option>`).join("");
+const dp=s=>s==="none"?'<span class="pill d-none">no draft</span>':s==="drafted"?'<span class="pill d-drafted">drafted</span>':'<span class="pill d-sent">sent by owner</span>';
+function draw(){
+ document.querySelectorAll("#ent button").forEach(b=>b.classList.toggle("on",b.dataset.k===ent));
+ const us=ENT[ent].units;const cur=el("unit").value;
+ el("unit").innerHTML='<option value="">All units</option>'+us.map(u=>`<option ${u===cur?"selected":""}>${u}</option>`).join("");
+ el("entnote").innerHTML=`<b>${ENT[ent].name}</b>: ${us.join(", ")}. Figures below are for this entity only. Switch entity to see the other; they are never added together.`;
+ const m=el("mon").value,u=el("unit").value,st=el("st").value,all=el("rng").value==="all";
+ let rows=ROWS.filter(r=>us.includes(r.u)&&(all||r.m===m)&&(!u||r.u===u)&&(!st||r.st===st));
+ const mrows=ROWS.filter(r=>us.includes(r.u)&&r.m===m&&(!u||r.u===u));
+ const due=mrows.reduce((s,r)=>s+r.due,0),paid=mrows.reduce((s,r)=>s+r.paid,0),bal=mrows.reduce((s,r)=>s+r.bal,0);
+ el("cards").innerHTML=`<div class="c"><div class="l">Charged ${MN(m)}</div><div class="v">${$(due)}</div></div><div class="c"><div class="l">Paid</div><div class="v">${$(paid)}</div></div><div class="c"><div class="l">Balance incl. carried</div><div class="v">${$(bal)}</div></div><div class="c"><div class="l">Units paid</div><div class="v">${mrows.filter(r=>r.st==="Paid").length} of ${mrows.length}</div></div>`;
+ el("nd").innerHTML=(ent==="W"&&m==="2026-12")?`<div class="nd"><b>Needs a decision</b> <span class="pill Partial">1</span><br>1 payment ($500.00, last 4 0000) not matched to a unit. Nothing is booked until the owner answers. All paid stays off while this is open.</div>`:"";
+ el("tb").innerHTML=rows.map(r=>`<tr class="row" data-k="${r.key}"><td data-l="Period">${r.key}</td><td data-l="Unit">${r.u}</td><td class="hide-m" data-l="Invoice">${r.inv}</td><td class="n" data-l="Due">${$(r.due)}</td><td class="n" data-l="Paid">${$(r.paid)}</td><td class="n" data-l="Balance">${$(r.bal)}</td><td data-l="Status"><span class="pill ${r.st}">${r.st}</span></td><td class="hide-m">${r.zd||"-"}</td><td class="hide-m">${r.l4?"..."+r.l4:"-"}</td><td class="hide-m">${r.rc||"-"}</td><td class="hide-m">${dp(r.di)}</td><td class="hide-m">${dp(r.dr)}</td><td class="hide-m">${dp(r.dl)}</td><td class="hide-m">${r.tg||"-"}</td><td class="hide-m">${r.sent||"-"}</td></tr>`).join("")||'<tr><td>No rows match these filters.</td></tr>';
+ document.querySelectorAll("tr.row").forEach(t=>t.onclick=()=>open(t.dataset.k));
+}
+function open(k){const r=ROWS.find(x=>x.key===k);const d=el("dr");
+ d.innerHTML=`<button class="x" onclick="el('dr').classList.remove('open')">Close</button><h2>${r.key}</h2><div class="k">${ENT[Object.keys(ENT).find(e=>ENT[e].units.includes(r.u))].name}</div><p><span class="pill ${r.st}">${r.st}</span></p>
+ <table><tr><th>Charge line (frozen at invoice time)</th><th class="n">Amount</th></tr>${CH[r.u].map(c=>`<tr><td>${c[0]}</td><td class="n">${$(c[1])}</td></tr>`).join("")}<tr><th>Amount due</th><th class="n">${$(r.due)}</th></tr></table>
+ <p class="k">Carried from earlier months of this unit: ${$(r.prior)}<br>Payment source: Zelle notice dated ${r.zd||"none yet"}, last 4 ${r.l4||"-"}. Payment notices only; the view has no mailbox access.<br>Invoice ${r.inv}: ${dp(r.di)}<br>Receipt ${r.rc||"none"}: ${dp(r.dr)}<br>Late notice: ${dp(r.dl)}</p>
+ <p class="k">Drafts are prepared outside this view. Nothing on this page sends a message.</p>`;d.classList.add("open");}
+document.querySelectorAll("#ent button").forEach(b=>b.onclick=()=>{ent=b.dataset.k;el("unit").value="";draw()});
+["mon","unit","st","rng"].forEach(i=>el(i).onchange=draw);draw();
+</script></body></html>
