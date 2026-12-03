@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PICTURE: Property data (ZMRRE-80)</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,sans-serif;background:#f4f5f7;color:#1c2430}
+.bar{background:#1f3a5f;color:#fff;padding:10px 16px;font-weight:600}.bar small{opacity:.7;font-weight:400;margin-left:8px}
+.tabs{display:flex;gap:4px;padding:8px 16px 0;background:#fff;border-bottom:1px solid #d8dce2;overflow-x:auto}
+.tabs span{padding:8px 12px;color:#667;white-space:nowrap}.tabs .on{color:#1f3a5f;border-bottom:3px solid #1f3a5f;font-weight:600}
+.wrap{max-width:1000px;margin:0 auto;padding:16px}
+.banner{background:#fff8e1;border:1px solid #f0d98a;padding:8px 12px;border-radius:6px;margin-bottom:12px;font-size:13px}
+h2{margin:4px 0 10px;font-size:19px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.seg{display:flex;border:1px solid #c5cad3;border-radius:8px;overflow:hidden;background:#fff}
+.seg button{font:inherit;border:0;background:#fff;padding:7px 12px;cursor:pointer;border-right:1px solid #c5cad3}
+.seg button:last-child{border-right:0}.seg button.on{background:#1f3a5f;color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.chip{font:inherit;border:1px solid #c5cad3;background:#fff;border-radius:999px;padding:4px 12px;cursor:pointer}
+.chip.on{background:#e3ebf7;border-color:#1f3a5f;color:#1f3a5f;font-weight:600}.chip i{font-style:normal;color:#667;margin-left:4px;font-size:12px}
+select,input,textarea,button.p{font:inherit;padding:7px 10px;border:1px solid #c5cad3;border-radius:6px;background:#fff}
+button.p{background:#1f3a5f;color:#fff;border-color:#1f3a5f;cursor:pointer}.sp{flex:1}
+.scroll{overflow-x:auto;background:#fff;border:1px solid #d8dce2;border-radius:8px}
+table{border-collapse:collapse;width:100%}th,td{padding:8px 10px;text-align:left;border-bottom:1px solid #eef0f3;vertical-align:top}
+th{font-size:11px;color:#697586;text-transform:uppercase;background:#fafbfc;white-space:nowrap}
+td.v{font-weight:700}td.nt{min-width:220px}td.wh{min-width:110px}.scope{background:#e8ebf0;border-radius:10px;padding:1px 9px;font-size:12px;white-space:nowrap}
+.na{color:#a35a00;font-weight:600}.nr{color:#8a93a0}
+.empty{background:#fff;border:1px dashed #c5cad3;border-radius:8px;padding:28px;text-align:center;color:#667}
+#f{display:none;background:#fff;border:1px solid #1f3a5f;border-radius:8px;padding:12px;margin-bottom:12px;gap:8px;grid-template-columns:1fr 1fr 1fr}
+#f.show{display:grid}#f .w{grid-column:1/-1}#f label{font-size:11px;color:#697586;text-transform:uppercase;display:block;margin-bottom:2px}
+#f input,#f select,#f textarea{width:100%}
+.warn{font-size:12.5px;color:#9b2c1f;background:#fdeceb;border-radius:6px;padding:6px 10px}
+.how{background:#fff;border:1px solid #d8dce2;border-radius:8px;padding:10px 14px;margin-top:14px;font-size:13px;color:#475467}.how b{color:#1c2430}
+@media(max-width:700px){
+ .wrap{padding:10px}#f{grid-template-columns:1fr}
+ .scroll{background:none;border:0;overflow:visible}table,thead,tbody,tr,td{display:block}thead{display:none}
+ tr{background:#fff;border:1px solid #d8dce2;border-radius:8px;margin-bottom:10px;padding:8px 10px}
+ td{border:0;padding:3px 0;display:flex;justify-content:space-between;gap:12px}
+ td[data-l]::before{content:attr(data-l);color:#697586;font-size:12px;flex:none}td.wh{font-weight:700;font-size:15px;display:block}td.wh::before{display:none}
+ td.v,td.nt{text-align:right;white-space:normal}.seg button{padding:7px 9px}
+}
+</style></head><body>
+<div class="bar">ZMR Real Estate<small>PICTURE for approval, nothing is saved to the real dashboard</small></div>
+<div class="tabs"><span>Overview</span><span>Units</span><span>Leases</span><span>Documents</span><span>Activity</span><span class="on">Property data</span><span>History</span></div>
+<div class="wrap">
+<div class="banner">PICTURE, not the built page. Seeded only from facts written on ZMRRE-80. Entries you add here stay in this browser only. <b>No lockbox code, key code or password is ever stored here</b>; the code lives in a private Drive doc.</div>
+<h2 id="ttl">Property data</h2>
+<div class="tools"><div class="seg" id="prop"></div><span class="sp"></span><button class="p" id="addb">+ Add entry</button></div>
+<div class="chips" id="chips"></div>
+<form id="f">
+ <div><label>Where</label><select id="nu"></select></div>
+ <div><label>What</label><input id="nw" placeholder="e.g. Indoor area, Door width" required></div>
+ <div><label>Value</label><input id="nv" placeholder="e.g. 1,057" required></div>
+ <div><label>Unit of measure</label><input id="nm" placeholder="sq ft, in, ft, text"></div>
+ <div><label>Date</label><input type="date" id="nd"></div>
+ <div><label>Measured by</label><input id="nb" placeholder="Name"></div>
+ <div class="w"><label>Note</label><textarea id="nn" rows="2" placeholder="What is included or excluded, how it was measured"></textarea></div>
+ <div class="w warn">Never enter a code, key, password or tenant personal data here. Write where it is kept instead.</div>
+ <button class="p w" type="submit">Save entry</button>
+</form>
+<div id="out"></div>
+<div class="how"><b>How this page works.</b> Each fact is one row: what, value, unit of measure, date, measured by, note. Pick a property, then Building, one unit, or All. Source of every seeded row is the ZMRRE-80 description; a blank date or measurer means none was written there (shown as "not recorded", never guessed). Built version reads and writes the property data tables on the RE dashboard; this picture does not.</div>
+</div>
+<script>
+const P={"5336":{name:"5336 W Foster",units:["Building","Unit 1","Unit 2","Basement"]},"2169":{name:"2169 Ash",units:["Building","Unit A"]}};
+const NR="not recorded";
+const SEED=[
+ {p:"5336",u:"Unit 1",w:"Indoor area",v:"1,057",m:"sq ft",d:"",b:"Jay",n:"Excludes utility room, stairwells and garage."},
+ {p:"5336",u:"Unit 2",w:"Indoor area",v:"Not measured",m:"",d:"",b:"",n:"Same layout as Unit 1.",na:1},
+ {p:"5336",u:"Basement",w:"Indoor area",v:"843",m:"sq ft",d:"",b:"Jay",n:""},
+ {p:"5336",u:"Building",w:"Furnace closet doors",v:"2 sets bifold, each 4 ft x 65 in",m:"ft x in",d:"",b:"",n:"Which unit the closet serves was not written on the ticket."},
+ {p:"5336",u:"Unit 1",w:"Exits",v:"2",m:"count",d:"",b:"",n:"Front and back."},
+ {p:"5336",u:"Unit 2",w:"Exits",v:"2",m:"count",d:"",b:"",n:"Front and back."},
+ {p:"5336",u:"Basement",w:"Exits",v:"2",m:"count",d:"",b:"",n:"Front and back."},
+ {p:"5336",u:"Building",w:"Lockbox",v:"Lockbox code last changed Sep 6, 2026 (code in private Drive doc)",m:"text",d:"2026-09-06",b:"",n:""}
+];
+const K="zmr_proto_propdata_80";let L=[];try{L=JSON.parse(localStorage.getItem(K)||"[]")}catch(e){}
+const $=id=>document.getElementById(id);let prop="5336",unit="All";
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const nr=x=>x?esc(x):'<span class="nr">'+NR+'</span>';
+function all(){return [...SEED,...L]}
+function draw(){
+ $("prop").innerHTML=Object.keys(P).map(k=>`<button data-k="${k}" class="${k===prop?"on":""}">${P[k].name}</button>`).join("");
+ $("ttl").textContent="Property data: "+P[prop].name;
+ const rows=all().filter(r=>r.p===prop);
+ $("chips").innerHTML=["All",...P[prop].units].map(u=>{const c=u==="All"?rows.length:rows.filter(r=>r.u===u).length;return `<button class="chip ${u===unit?"on":""}" data-u="${u}">${u}<i>${c}</i></button>`}).join("");
+ $("nu").innerHTML=P[prop].units.map(u=>`<option ${u===(unit==="All"?"Building":unit)?"selected":""}>${u}</option>`).join("");
+ const sel=rows.filter(r=>unit==="All"||r.u===unit);
+ if(!sel.length){$("out").innerHTML=`<div class="empty"><b>no data yet</b><br>${unit==="All"?"Nothing is recorded for "+P[prop].name+".":"Nothing is recorded for "+unit+"."} Use + Add entry to record the first fact.</div>`;return}
+ $("out").innerHTML=`<div class="scroll"><table><thead><tr><th>Where</th><th>What</th><th>Value</th><th>Unit</th><th>Date</th><th>Measured by</th><th>Note</th></tr></thead><tbody>`+
+ sel.map(r=>`<tr><td data-l="Where"><span class="scope">${esc(r.u)}</span></td><td class="wh">${esc(r.w)}</td><td class="v ${r.na?"na":""}" data-l="Value">${esc(r.v)}</td><td data-l="Unit">${r.m?esc(r.m):"-"}</td><td data-l="Date">${nr(r.d)}</td><td data-l="Measured by">${nr(r.b)}</td><td class="nt" data-l="Note">${r.n?esc(r.n):"-"}</td></tr>`).join("")+`</tbody></table></div>`;
+}
+$("prop").onclick=e=>{const k=e.target.dataset.k;if(k){prop=k;unit="All";draw()}};
+$("chips").onclick=e=>{const b=e.target.closest(".chip");if(b){unit=b.dataset.u;draw()}};
+$("addb").onclick=()=>$("f").classList.toggle("show");
+$("f").onsubmit=e=>{e.preventDefault();
+ L.push({p:prop,u:$("nu").value,w:$("nw").value,v:$("nv").value,m:$("nm").value,d:$("nd").value,b:$("nb").value,n:$("nn").value});
+ try{localStorage.setItem(K,JSON.stringify(L))}catch(x){}
+ unit=$("nu").value;$("f").reset();$("f").classList.remove("show");draw()};
+draw();
+</script></body></html>
