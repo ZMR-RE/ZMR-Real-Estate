@@ -60,6 +60,12 @@ describe('rent log month model', () => {
     expect(f.properties[0].rows[0].dots[5]).toBe('o')
     expect(f.properties[1].rows[0].statusText).toBe('No rent record')
   })
+  it('newest stamp decides: old month stale, current month fresh shows no notice', () => {
+    const d2 = { ...data, months: [{ ...row('u1', '2026-05-01', 'paid_on_time', 2500, 2500), computed_at: '2026-05-02T00:00:00Z' }, { ...row('u1', '2026-12-01', 'paid_on_time', 2500, 2500), computed_at: '2026-12-03T10:00:00Z' }] }
+    const m2 = buildMonthModel(d2, M)
+    expect(m2.computedAt).toBe('2026-12-03T10:00:00Z')
+    expect(feedStale(m2.computedAt, Date.parse('2026-12-03T12:00:00Z'))).toBe(false)
+  })
   it('feed is stale after 36 hours of computed_at', () => {
     const now = Date.parse('2026-12-03T12:00:00Z')
     expect(feedStale('2026-12-02T12:00:00Z', now)).toBe(false)

@@ -4,13 +4,15 @@ import { useRentLog } from './useRentLog'
 import { longDate, money } from './rentLogFormat'
 import { DOT_LABEL, DOT_SYMBOL, addMonths, feedStale } from './rentLogLogic'
 
+const shortMD = (iso: string) => longDate(iso).replace(/, \d{4}$/, '')
+
 export function RentLog() {
   const { month, model, loading, error, open, prev, next, toggle } = useRentLog()
   const t = model?.totals
   return (
     <div className="rent-log">
       <div className="rl-top">
-        <div><h1>Rent</h1><div className="rl-subtitle">{longDate(month, true)} · due the 1st · grace from each lease</div></div>
+        <div><h1>Rent</h1><div className="rl-subtitle">{longDate(month, true)} · {model?.dueOn ? `due ${shortMD(model.dueOn)}` : 'due the 1st'} · {model?.graceEnd ? `grace through ${shortMD(model.graceEnd)}` : 'grace from each lease'}</div></div>
         <div className="rl-pills">
           <button type="button" className="rl-pill" onClick={prev}>‹ {longDate(addMonths(month, -1), true).split(' ')[0].slice(0, 3)}</button>
           <span className="rl-pill rl-on">{longDate(month, true)}</span>
@@ -33,7 +35,7 @@ export function RentLog() {
               <div className="rl-s">{t.onTimeCounted > 0 ? `${t.onTimeOf} of ${t.onTimeCounted} rent payments` : 'No history yet'}</div></div>
           </div>
           {t.owed > 0 && (
-            <div className="rl-needs"><div><b>Needs you:</b> {t.owedUnits} unit{t.owedUnits === 1 ? ' has' : 's have'} unpaid rent ({money(t.owed)}). Open a row to see the months.
+            <div className="rl-needs"><div><b>Needs you:</b> {model.properties.filter((p) => p.owed > 0).map((p) => `${p.name}: ${money(p.owed)} unpaid${p.graceEnd ? `, grace ends ${shortMD(p.graceEnd)}` : ''}`).join(' · ')}. Next step: open the row, check the bank, then send the notice yourself if rent is still unpaid.
               <div className="rl-note">Nothing on this page sends anything. You send all tenant messages.</div></div></div>
           )}
           {model.properties.map((p) => <RentLogProperty key={p.property.id} model={p} open={open} onToggle={toggle} />)}

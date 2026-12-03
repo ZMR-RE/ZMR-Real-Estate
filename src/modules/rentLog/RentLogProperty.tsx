@@ -1,7 +1,7 @@
 import { Fragment } from 'react'
 import type { PropertyModel } from './rentLogTypes'
 import { RentLogDetail } from './RentLogDetail'
-import { money } from './rentLogFormat'
+import { money, longDate } from './rentLogFormat'
 import { DOT_LABEL, DOT_SYMBOL } from './rentLogLogic'
 
 interface Props { model: PropertyModel; open: string | null; onToggle: (unitId: string) => void }
@@ -15,7 +15,7 @@ export function RentLogProperty({ model, open, onToggle }: Props) {
           {model.allPaid
             ? <div className="rl-v rl-green">All paid ✓</div>
             : <div className={model.owed > 0 ? 'rl-v rl-red' : 'rl-v'}>{model.owed > 0 ? `${money(model.owed)} owed` : 'In progress'}</div>}
-          <div className="rl-s">{money(model.paid)} of {money(model.due)}</div>
+          <div className="rl-s">{money(model.paid)} of {money(model.due)}{model.receiptsReady > 0 ? ` · ${model.receiptsReady} receipt${model.receiptsReady === 1 ? '' : 's'} ready to send` : model.owed > 0 && model.graceEnd ? ` · grace ends ${longDate(model.graceEnd).replace(/, \d{4}$/, '')}` : ''}</div>
         </div>
       </header>
       <div className="rl-scroll">
@@ -26,7 +26,7 @@ export function RentLogProperty({ model, open, onToggle }: Props) {
               <Fragment key={r.unit.id}>
                 <tr className="rl-unitrow" onClick={() => onToggle(r.unit.id)}>
                   <td data-label="Unit" className="rl-unit">{r.unit.unit_label}</td>
-                  <td data-label="Tenant(s)">{r.tenants.length === 0 ? '—' : r.tenants.length > 2 ? <>{r.tenants.length} tenants<small>{r.tenants.join(' · ')}</small></> : r.tenants.join(' · ')}</td>
+                  <td data-label="Tenant(s)"><div>{r.tenants.length === 0 ? '—' : r.tenants.length > 2 ? <>{r.tenants.length} tenants<small>{r.tenants.join(' · ')}</small></> : r.tenants.join(' · ')}</div></td>
                   <td data-label="Rent" className="rl-money">{money(r.rent)}</td>
                   <td data-label="Paid" className="rl-money">{money(r.paid)}</td>
                   <td data-label="Owed" className={r.owed > 0 ? 'rl-money rl-red' : 'rl-money'}>{money(r.owed)}</td>

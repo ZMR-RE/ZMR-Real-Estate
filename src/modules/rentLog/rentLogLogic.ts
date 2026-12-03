@@ -72,15 +72,20 @@ export function buildMonthModel(data: RentLogData, month: string): RentMonthMode
     const due = rows.reduce((s, r) => s + r.rent, 0)
     const paid = rows.reduce((s, r) => s + r.paid, 0)
     const owed = rows.reduce((s, r) => s + r.owed, 0)
-    return { property, name: property.name || property.address || 'Property', rows, due, paid, owed, allPaid: rows.length > 0 && owed === 0 && rows.every((r) => r.statusTone === 'ok' || r.statusText.startsWith('Paid')) }
+    const mine = data.months.filter((m) => m.period_month === month && units.some((u) => u.id === m.unit_id))
+    const graceEnd = mine.map((m) => m.grace_end_on).sort()[0] ?? null
+    const receiptsReady = rows.filter((r) => r.messages.receipt.state === 'drafted').length
+    return { graceEnd, receiptsReady, owedUnitCount: rows.filter((r) => r.owed > 0).length, property, name: property.name || property.address || 'Property', rows, due, paid, owed, allPaid: rows.length > 0 && owed === 0 && rows.every((r) => r.statusTone === 'ok' || r.statusText.startsWith('Paid')) }
   })
   const rows = properties.flatMap((p) => p.rows)
   const counted = data.ontime.reduce((s, o) => s + o.months_counted, 0)
   const onTime = data.ontime.reduce((s, o) => s + o.months_on_time, 0)
-  const stamps = data.months.filter((m) => m.period_month === month).map((m) => m.computed_at).filter((x): x is string => !!x).sort()
+  const stamps = data.months.map((m) => m.computed_at).filter((x): x is string => !!x).sort()
   return {
     properties,
-    computedAt: stamps.length ? stamps[0] : null,
+    computedAt: stamps.length ? stamps[stamps.length - 1] : null,
+    graceEnd: data.months.filter((m) => m.period_month === month).map((m) => m.grace_end_on).sort()[0] ?? null,
+    dueOn: data.months.filter((m) => m.period_month === month).map((m) => m.due_on).sort()[0] ?? null,
     totals: {
       expected: rows.reduce((s, r) => s + r.rent, 0), collected: rows.reduce((s, r) => s + r.paid, 0),
       owed: rows.reduce((s, r) => s + r.owed, 0), unitsPaid: rows.filter((r) => r.statusText.startsWith('Paid')).length,

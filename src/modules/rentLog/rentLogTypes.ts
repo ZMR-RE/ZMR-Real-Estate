@@ -18,7 +18,7 @@ export interface RentMonthRow {
   due_on: string; grace_end_on: string; paid_in_full_on: string | null; computed_at?: string | null
 }
 export interface RentPayment {
-  id: string; unit_id: string; period_month: string; payer_label: string | null
+  id: string; unit_id: string; period_month: string; payer_label: string | null; method?: string | null
   amount: number | string; received_on: string; proof_drive_url: string | null; voided_at: string | null
 }
 export interface RentMessage {
@@ -44,9 +44,10 @@ export interface UnitRowModel {
 export interface PropertyModel {
   property: RentProperty; name: string; rows: UnitRowModel[]
   due: number; paid: number; owed: number; allPaid: boolean
+  graceEnd: string | null; receiptsReady: number; owedUnitCount: number
 }
 export interface RentMonthModel {
   properties: PropertyModel[]
-  computedAt: string | null
+  computedAt: string | null; graceEnd: string | null; dueOn: string | null
   totals: { expected: number; collected: number; owed: number; unitsPaid: number; units: number; owedUnits: number; onTimeRate: number | null; onTimeOf: number; onTimeCounted: number }
 }
