@@ -24,6 +24,7 @@ export function LlcFinancialAccountsPanel({ llcId }: LlcFinancialAccountsPanelPr
     setShowArchived,
     loading,
     error,
+    loadError,
     isAdding,
     editingId,
     saving,
@@ -55,6 +56,8 @@ export function LlcFinancialAccountsPanel({ llcId }: LlcFinancialAccountsPanelPr
       {error && <p role="alert">{error}</p>}
       {loading ? (
         <p>Loading…</p>
+      ) : loadError ? (
+        <p role="alert">Financial accounts could not be loaded: {loadError}</p>
       ) : (
         <FinancialAccountList
           accounts={accounts}

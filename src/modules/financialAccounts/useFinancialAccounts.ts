@@ -3,13 +3,12 @@ import { useAuth } from '../../shared/auth/AuthContext'
 import {
   createFinancialAccount,
   isValidLastFour,
-  listLlcFinancialAccounts,
-  listPropertyFinancialAccounts,
   setFinancialAccountArchived,
   updateFinancialAccount,
   type FinancialAccount,
   type FinancialAccountInput,
 } from './financialAccountsQueries'
+import { readScopedFinancialAccounts } from './financialAccountsScope'
 
 // Roadmap 7.40 — shared by both the property page's Financial accounts
 // box and the new LLC-level accounts panel (Settings → Organization
@@ -21,6 +20,9 @@ export function useFinancialAccounts(propertyId?: string, llcId?: string) {
   const [accounts, setAccounts] = useState<FinancialAccount[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  // Load failures are kept apart from save/validation errors so a failed
+  // read renders instead of (never beside) a list, and clears stale rows.
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [isAdding, setIsAdding] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -33,18 +35,27 @@ export function useFinancialAccounts(propertyId?: string, llcId?: string) {
 
   const refresh = useCallback(async () => {
     if (!accountId) return
-    setLoading(true)
-    const { data, error: fetchError } = propertyId
-      ? await listPropertyFinancialAccounts(accountId, propertyId)
-      : await listLlcFinancialAccounts(accountId, llcId!)
-    setLoading(false)
-
-    if (fetchError) {
-      setError(fetchError.message)
+    // ZMRRE-20 — nothing to look up (e.g. a property with no
+    // authoritative LLC): explicit unset state, no request, no error.
+    if (!propertyId && !llcId) {
+      setAccounts([])
+      setError(null)
+      setLoadError(null)
+      setLoading(false)
       return
     }
+    setLoading(true)
+    const result = await readScopedFinancialAccounts(accountId, propertyId, llcId)
+    setLoading(false)
+
+    if (result.status === 'error') {
+      setAccounts([])
+      setLoadError(result.message)
+      return
+    }
+    setLoadError(null)
     setError(null)
-    setAccounts(data ?? [])
+    setAccounts(result.status === 'ok' ? result.accounts : [])
   }, [accountId, propertyId, llcId])
 
   useEffect(() => {
@@ -84,8 +95,12 @@ export function useFinancialAccounts(propertyId?: string, llcId?: string) {
       return
     }
 
+    if (!propertyId && !llcId) {
+      setError('Choose a property or entity before adding a financial account.')
+      return
+    }
     setSaving(true)
-    const scope = propertyId ? { propertyId } : { llcId: llcId! }
+    const scope = propertyId ? { propertyId } : { llcId: llcId as string }
     const { error: saveError } = await createFinancialAccount(accountId, scope, input)
     setSaving(false)
 
@@ -138,6 +153,7 @@ export function useFinancialAccounts(propertyId?: string, llcId?: string) {
     setShowArchived,
     loading,
     error,
+    loadError,
     isAdding,
     editingId,
     saving,
