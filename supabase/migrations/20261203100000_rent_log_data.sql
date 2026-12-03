@@ -14,7 +14,7 @@
 --   1. units.unit_code, units.drive_folder_url   (feed field `unit`, e.g. 5336-U1;
 --      unit folder link for the expanded row). Spec s3.2/s3.7 had no unit code.
 --   2. leases.grace_days, lease_url/lease_drive_file_id, renewal_outreach_date
---      (generated: end_date - 90 days, R-139). Tenant names come from
+--      (generated: (end_date + 1) minus 3 months, R-139). Tenant names come from
 --      lease_tenants -> tenants and are NOT copied (one source per fact).
 --   3. rent_payments: one row per Zelle/other payment, with the Drive PDF link of
 --      its Zelle email (spec had one paid_amount per month, which cannot show
@@ -40,6 +40,9 @@
 -- per row, same-account checks on every link (R-070); no cross-entity totals stored
 -- (views are per unit and security_invoker); a payment counts as paid only when
 -- bank_verified (RENT-PROCESS-301); soft void, never hard delete of payments.
+-- Notes: v_rent_owed_lines includes the current month's Due row before its due date
+-- ("owed" = not yet paid). Feed fields `overpaid` and the property short code ("5336")
+-- are derived by the feed/UI, not stored. Writes are owner-only (ZM370); members read.
 -- Deliberately NOT done here: audit_log coverage (its table_name check would need a
 -- rewrite; follow-up), seeding the 4 verified leases (separate step), any UI.
 
@@ -55,12 +58,17 @@ alter table leases
   add column grace_days smallint check (grace_days is null or grace_days between 0 and 31),
   add column lease_url text,
   add column lease_drive_file_id text,
-  add column renewal_outreach_date date generated always as (end_date - 90) stored;
+  -- Rule of ZMRRE-82: day after lease end, minus 3 calendar months (R-139).
+  add column renewal_outreach_date date generated always as (((end_date + 1) - interval '3 months')::date) stored;
 
 -- 2. shared helpers ----------------------------------------------------------
 create or replace function rent_log_touch() returns trigger
 language plpgsql set search_path = public as $$
 begin
+  -- created_by comes from the session for dashboard callers, never from the client.
+  if current_user in ('authenticated', 'anon') then
+    new.created_by = case when tg_op = 'INSERT' then auth.uid() else old.created_by end;
+  end if;
   new.updated_at = now();
   return new;
 end $$;
@@ -69,7 +77,7 @@ end $$;
 -- property/unit/lease must agree with each other (R-070).
 create or replace function rent_log_same_account() returns trigger
 language plpgsql set search_path = public as $$
-declare u units; l leases;
+declare u units; l leases; i invoices; v_inv uuid;
 begin
   select * into u from units where id = new.unit_id;
   if u.id is null or u.account_id <> new.account_id or u.property_id <> new.property_id then
@@ -81,7 +89,24 @@ begin
       raise exception 'The lease must belong to this account and unit' using errcode = 'ZM381';
     end if;
   end if;
+  -- Invoice link (SECURITY INVOKER: an invoice the caller cannot see reads as missing).
+  v_inv := nullif(to_jsonb(new) ->> 'invoice_id', '')::uuid;
+  if v_inv is not null then
+    select * into i from invoices where id = v_inv;
+    if i.id is null or i.account_id <> new.account_id or i.property_id <> new.property_id
+       or (i.lease_id is not null and new.lease_id is distinct from i.lease_id)
+       or date_trunc('month', i.period_start)::date <> new.period_month then
+      raise exception 'The invoice must belong to this account, property, lease and month' using errcode = 'ZM382';
+    end if;
+  end if;
   return new;
+end $$;
+
+-- No hard delete of payments: void with a reason instead.
+create or replace function rent_payments_no_delete() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  raise exception 'Rent payments are never deleted; void with a reason' using errcode = 'ZM383';
 end $$;
 
 -- 3. rent_payments: one row per payment received ------------------------------
@@ -143,6 +168,8 @@ create table rent_month_status (
   constraint rent_month_status_paid_shape check (
     (status in ('paid_on_time', 'paid_in_grace') and amount_paid >= amount_due and paid_in_full_on is not null)
     or (status not in ('paid_on_time', 'paid_in_grace') and paid_in_full_on is null)),
+  constraint rent_month_status_unpaid_shape check (
+    status not in ('due', 'late') or amount_paid < amount_due),
   constraint rent_month_status_partial_shape check (
     status <> 'partly_paid' or (amount_paid > 0 and amount_paid < amount_due))
 );
@@ -190,12 +217,24 @@ create trigger rent_month_status_same_account before insert or update on rent_mo
 create trigger rent_messages_same_account before insert or update on rent_messages
   for each row execute function rent_log_same_account();
 
-create trigger rent_payments_touch before update on rent_payments
+create trigger rent_payments_touch before insert or update on rent_payments
   for each row execute function rent_log_touch();
-create trigger rent_month_status_touch before update on rent_month_status
+create trigger rent_month_status_touch before insert or update on rent_month_status
   for each row execute function rent_log_touch();
-create trigger rent_messages_touch before update on rent_messages
+create trigger rent_messages_touch before insert or update on rent_messages
   for each row execute function rent_log_touch();
+create trigger rent_payments_no_delete before delete on rent_payments
+  for each row execute function rent_payments_no_delete();
+
+-- Owner-only writes, member reads (Sept 30 rule, 20261002160000, ZM370). The owner
+-- check applies to authenticated/anon only, so service-role scripts (rent_executor)
+-- still write. Trigger name sorts first so the ownership message wins.
+create trigger a0_owner_only before insert or update or delete on rent_payments
+  for each row execute function require_account_owner();
+create trigger a0_owner_only before insert or update or delete on rent_month_status
+  for each row execute function require_account_owner();
+create trigger a0_owner_only before insert or update or delete on rent_messages
+  for each row execute function require_account_owner();
 
 -- 7. read views: per unit only, RLS of the caller applies -----------------------
 -- Owed lines: every unpaid or short month for a unit, itemized (earlier months

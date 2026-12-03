@@ -24,7 +24,7 @@ Without --apply the target is only read (steps 1-2). Output carries counts and t
 names only, never row values. Temp files live in a private temp dir and are deleted
 unless --keep.
 """
-import argparse, hashlib, json, os, re, shutil, subprocess, sys, tempfile, time
+import difflib, argparse, hashlib, json, os, re, shutil, subprocess, sys, tempfile, time
 
 os.environ.setdefault("LC_ALL", "en_US.UTF-8")  # macOS postgres refuses to start without a valid locale
 PG = os.environ.get("PG_BIN", "/opt/homebrew/opt/postgresql@17/bin")
@@ -65,6 +65,11 @@ def fingerprint(url, spec):
              'from (select %s from public."%s") r' % (cols, t))
         res[t] = psql(url, q).strip()
     return res
+
+
+def schema_dump(url):
+    out = sh([PG + "/pg_dump", url, "-n", "public", "--schema-only", "--no-owner", "--no-privileges"]).stdout
+    return "\n".join(l for l in out.splitlines() if not l.startswith("\\restrict") and not l.startswith("\\unrestrict"))
 
 
 def diff(a, b):
@@ -145,6 +150,7 @@ def main():
             result["mismatches"] += len(bad)
             raise RuntimeError("restored copy differs from target: %s" % bad)
 
+        schema_before = schema_dump(s_url)
         psql(s_url, file=a.migration, one_tx=True, tuples=False)
         bad = diff(before, fingerprint(s_url, spec))
         nt = new_objects(s_url, new_tables)
@@ -155,6 +161,11 @@ def main():
         gone = psql(s_url, "select count(*) from pg_class where relname = any('{%s}') and relnamespace = 'public'::regnamespace"
                     % ",".join(new_tables)).strip()
         bad = diff(before, fingerprint(s_url, spec))
+        sdiff = [l for l in difflib.unified_diff(schema_before.splitlines(), schema_dump(s_url).splitlines(), lineterm="", n=0)
+                 if l[:1] in "+-" and l[:3] not in ("+++", "---")]
+        result["steps"]["4a_schema_dump_diff_after_rollback"] = "%d differing lines" % len(sdiff)
+        if sdiff:
+            raise RuntimeError("schema differs after rollback (leftover objects): %s" % sdiff[:6])
         if bad or gone != "0":
             result["mismatches"] += len(bad)
             raise RuntimeError("scratch rollback: changed=%s leftover_new_tables=%s" % (bad, gone))
