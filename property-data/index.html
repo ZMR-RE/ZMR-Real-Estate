@@ -60,7 +60,7 @@ td.v{font-weight:700}td.nt{min-width:220px}td.wh{min-width:110px}.scope{backgrou
 <div class="how"><b>How this page works.</b> Each fact is one row: what, value, unit of measure, date, measured by, note. Pick a property, then Building, one unit, or All. Source of every seeded row is the ZMRRE-80 description; a blank date or measurer means none was written there (shown as "not recorded", never guessed). Built version reads and writes the property data tables on the RE dashboard; this picture does not.</div>
 </div>
 <script>
-const P={"5336":{name:"5336 W Foster",units:["Building","Unit 1","Unit 2","Basement"]},"2169":{name:"2169 Ash",units:["Building","Unit A"]}};
+const P={"5336":{name:"5336 W Foster",units:["Building","Unit 1","Unit 2","Basement"]},"2169":{name:"2169",units:["Building"]}};
 const NR="not recorded";
 const SEED=[
  {p:"5336",u:"Unit 1",w:"Indoor area",v:"1,057",m:"sq ft",d:"",b:"Jay",n:"Excludes utility room, stairwells and garage."},
@@ -69,12 +69,13 @@ const SEED=[
  {p:"5336",u:"Building",w:"Furnace closet doors",v:"2 sets bifold, each 4 ft x 65 in",m:"ft x in",d:"",b:"",n:"Which unit the closet serves was not written on the ticket."},
  {p:"5336",u:"Unit 1",w:"Exits",v:"2",m:"count",d:"",b:"",n:"Front and back."},
  {p:"5336",u:"Unit 2",w:"Exits",v:"2",m:"count",d:"",b:"",n:"Front and back."},
- {p:"5336",u:"Basement",w:"Exits",v:"2",m:"count",d:"",b:"",n:"Front and back."},
  {p:"5336",u:"Building",w:"Lockbox",v:"Lockbox code last changed Sep 6, 2026 (code in private Drive doc)",m:"text",d:"2026-09-06",b:"",n:""}
 ];
 const K="zmr_proto_propdata_80";let L=[];try{L=JSON.parse(localStorage.getItem(K)||"[]")}catch(e){}
 const $=id=>document.getElementById(id);let prop="5336",unit="All";
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const MO=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const fd=x=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(x||'');return m?MO[+m[2]-1]+' '+(+m[3])+', '+m[1]:x};
 const nr=x=>x?esc(x):'<span class="nr">'+NR+'</span>';
 function all(){return [...SEED,...L]}
 function draw(){
@@ -86,7 +87,7 @@ function draw(){
  const sel=rows.filter(r=>unit==="All"||r.u===unit);
  if(!sel.length){$("out").innerHTML=`<div class="empty"><b>no data yet</b><br>${unit==="All"?"Nothing is recorded for "+P[prop].name+".":"Nothing is recorded for "+unit+"."} Use + Add entry to record the first fact.</div>`;return}
  $("out").innerHTML=`<div class="scroll"><table><thead><tr><th>Where</th><th>What</th><th>Value</th><th>Unit</th><th>Date</th><th>Measured by</th><th>Note</th></tr></thead><tbody>`+
- sel.map(r=>`<tr><td data-l="Where"><span class="scope">${esc(r.u)}</span></td><td class="wh">${esc(r.w)}</td><td class="v ${r.na?"na":""}" data-l="Value">${esc(r.v)}</td><td data-l="Unit">${r.m?esc(r.m):"-"}</td><td data-l="Date">${nr(r.d)}</td><td data-l="Measured by">${nr(r.b)}</td><td class="nt" data-l="Note">${r.n?esc(r.n):"-"}</td></tr>`).join("")+`</tbody></table></div>`;
+ sel.map(r=>`<tr><td data-l="Where"><span class="scope">${esc(r.u)}</span></td><td class="wh">${esc(r.w)}</td><td class="v ${r.na?"na":""}" data-l="Value">${esc(r.v)}</td><td data-l="Unit">${r.m?esc(r.m):"-"}</td><td data-l="Date">${nr(fd(r.d))}</td><td data-l="Measured by">${nr(r.b)}</td><td class="nt" data-l="Note">${r.n?esc(r.n):"-"}</td></tr>`).join("")+`</tbody></table></div>`;
 }
 $("prop").onclick=e=>{const k=e.target.dataset.k;if(k){prop=k;unit="All";draw()}};
 $("chips").onclick=e=>{const b=e.target.closest(".chip");if(b){unit=b.dataset.u;draw()}};
