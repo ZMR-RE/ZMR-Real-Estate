@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addMonths, buildMonthModel } from './rentLogLogic'
+import { addMonths, buildMonthModel, feedStale } from './rentLogLogic'
 import type { RentLogData, RentMonthRow } from './rentLogTypes'
 
 const M = '2026-12-01'
@@ -50,6 +50,15 @@ describe('rent log month model', () => {
   it('totals and on-time rate, missing history is not 0%', () => {
     expect(m.totals).toMatchObject({ expected: 5060, collected: 2500, owed: 2560, unitsPaid: 1, units: 2, owedUnits: 1, onTimeRate: 75 })
     expect(buildMonthModel({ ...data, ontime: [] }, M).totals.onTimeRate).toBeNull()
+  })
+  it('due-not-paid is an outlined dot, no record stays grey', () => {
+    expect(buildMonthModel({ ...data, months: [row('u2', '2026-12-01', 'due', 2560, 0)] }, M).properties[1].rows[0].dots).toEqual(['n', 'n', 'n', 'n', 'n', 'o'])
+  })
+  it('feed is stale after 36 hours of computed_at', () => {
+    const now = Date.parse('2026-12-03T12:00:00Z')
+    expect(feedStale('2026-12-02T12:00:00Z', now)).toBe(false)
+    expect(feedStale('2026-12-01T23:00:00Z', now)).toBe(true)
+    expect(feedStale(null, now)).toBe(false)
   })
   it('month arithmetic crosses year ends', () => {
     expect(addMonths('2026-12-01', 1)).toBe('2027-01-01')

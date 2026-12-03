@@ -2,6 +2,7 @@ import './rentLog.css'
 import { RentLogProperty } from './RentLogProperty'
 import { useRentLog } from './useRentLog'
 import { longDate, money } from './rentLogFormat'
+import { DOT_LABEL, DOT_SYMBOL, feedStale } from './rentLogLogic'
 
 export function RentLog() {
   const { month, model, loading, error, open, prev, next, toggle } = useRentLog()
@@ -18,6 +19,9 @@ export function RentLog() {
       </div>
       {error && <p role="alert">{error}</p>}
       {loading && <p>Loading…</p>}
+      {model && feedStale(model.computedAt) && (
+        <div className="rl-stale" role="status">Feed is stale: rent status was last refreshed {new Date(model.computedAt as string).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}. Numbers below may be out of date.</div>
+      )}
       {model && t && (
         <>
           <div className="rl-kpis">
@@ -33,7 +37,7 @@ export function RentLog() {
               <div className="rl-note">Nothing on this page sends anything. You send all tenant messages.</div></div></div>
           )}
           {model.properties.map((p) => <RentLogProperty key={p.property.id} model={p} open={open} onToggle={toggle} />)}
-          <div className="rl-legend"><span><i className="rl-d-g" />on time</span><span><i className="rl-d-y" />paid in grace</span><span><i className="rl-d-r" />late or short</span><span><i className="rl-d-n" />no record</span>
+          <div className="rl-legend">{(['g', 'y', 'r', 'o', 'n'] as const).map((d) => <span key={d}><i className={`rl-d-${d}`}>{DOT_SYMBOL[d]}</i>{DOT_LABEL[d].toLowerCase()}</span>)}
             <span className="rl-end">Each property's money stays in its own entity; the top numbers are an owner overview only.</span></div>
           <div className="rl-note">Statuses: Due (before grace ends) · Paid on time · Paid in grace · Partly paid · Late. "Owed" includes anything unpaid from earlier months, shown line by line when you open the row.</div>
         </>

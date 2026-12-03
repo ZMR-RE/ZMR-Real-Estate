@@ -3,13 +3,23 @@ import type { Dot, MessageKind, RentLogData, RentMonthModel, RentMonthRow, UnitR
 const n = (v: number | string | null | undefined) => Number(v ?? 0)
 const shortDate = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 
+export const STALE_AFTER_HOURS = 36
+export const DOT_LABEL: Record<Dot, string> = { g: 'On time', y: 'Paid in grace', r: 'Late or short', n: 'No record', o: 'Due, not paid yet' }
+export const DOT_SYMBOL: Record<Dot, string> = { g: '✓', y: '~', r: '✕', n: '–', o: '' }
+
+// Oldest feed refresh in view; stale when older than 36 hours (ZMRRE-82 computed_at).
+export function feedStale(computedAt: string | null, now = Date.now()): boolean {
+  if (!computedAt) return false
+  return now - new Date(computedAt).getTime() > STALE_AFTER_HOURS * 3600 * 1000
+}
+
 export function addMonths(month: string, delta: number): string {
   const [y, m] = month.split('-').map(Number)
   const d = new Date(Date.UTC(y, m - 1 + delta, 1))
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-01`
 }
 
-const DOT: Record<RentMonthRow['status'], Dot> = { paid_on_time: 'g', paid_in_grace: 'y', partly_paid: 'r', late: 'r', due: 'n' }
+const DOT: Record<RentMonthRow['status'], Dot> = { paid_on_time: 'g', paid_in_grace: 'y', partly_paid: 'r', late: 'r', due: 'o' }
 
 function statusFor(row: RentMonthRow | undefined): Pick<UnitRowModel, 'statusText' | 'statusTone'> {
   if (!row) return { statusText: 'No rent record', statusTone: 'due' }
@@ -60,8 +70,10 @@ export function buildMonthModel(data: RentLogData, month: string): RentMonthMode
   const rows = properties.flatMap((p) => p.rows)
   const counted = data.ontime.reduce((s, o) => s + o.months_counted, 0)
   const onTime = data.ontime.reduce((s, o) => s + o.months_on_time, 0)
+  const stamps = data.months.map((m) => m.computed_at).filter((x): x is string => !!x).sort()
   return {
     properties,
+    computedAt: stamps.length ? stamps[0] : null,
     totals: {
       expected: rows.reduce((s, r) => s + r.rent, 0), collected: rows.reduce((s, r) => s + r.paid, 0),
       owed: rows.reduce((s, r) => s + r.owed, 0), unitsPaid: rows.filter((r) => r.statusText.startsWith('Paid')).length,

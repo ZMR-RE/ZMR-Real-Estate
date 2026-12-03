@@ -2,6 +2,7 @@ import { Fragment } from 'react'
 import type { PropertyModel } from './rentLogTypes'
 import { RentLogDetail } from './RentLogDetail'
 import { money } from './rentLogFormat'
+import { DOT_LABEL, DOT_SYMBOL } from './rentLogLogic'
 
 interface Props { model: PropertyModel; open: string | null; onToggle: (unitId: string) => void }
 
@@ -30,7 +31,7 @@ export function RentLogProperty({ model, open, onToggle }: Props) {
                   <td data-label="Paid" className="rl-money">{money(r.paid)}</td>
                   <td data-label="Owed" className={r.owed > 0 ? 'rl-money rl-red' : 'rl-money'}>{money(r.owed)}</td>
                   <td data-label="Status"><span className={`rl-st rl-${r.statusTone}`}>{r.statusText}</span></td>
-                  <td data-label="Last 6 months"><div className="rl-dots">{r.dots.map((d, i) => <i key={i} className={`rl-d-${d}`} />)}</div></td>
+                  <td data-label="Last 6 months"><div className="rl-dots">{r.dots.map((d, i) => <i key={i} className={`rl-d-${d}`} title={DOT_LABEL[d]} role="img" aria-label={DOT_LABEL[d]}>{DOT_SYMBOL[d]}</i>)}</div></td>
                   <td className="rl-chev"><button type="button" aria-expanded={open === r.unit.id} aria-label={`Details for ${r.unit.unit_label}`} onClick={(e) => { e.stopPropagation(); onToggle(r.unit.id) }}>{open === r.unit.id ? '▾' : '▸'}</button></td>
                 </tr>
                 {open === r.unit.id && <tr className="rl-exp"><td colSpan={8}><RentLogDetail row={r} /></td></tr>}

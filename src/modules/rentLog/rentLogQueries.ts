@@ -10,7 +10,7 @@ export async function loadRentLog(month: string): Promise<{ data: RentLogData | 
     supabase.from('properties').select('id, name, address').order('name'),
     supabase.from('units').select('id, property_id, unit_label, drive_folder_url').eq('archived', false).order('unit_label'),
     supabase.from('leases').select('id, unit_id, rent_amount, start_date, end_date, renewal_outreach_date, lease_url, lease_tenants(tenants(name))').eq('archived', false).order('start_date', { ascending: false }),
-    supabase.from('rent_month_status').select('unit_id, period_month, status, amount_due, amount_paid, due_on, grace_end_on, paid_in_full_on').gte('period_month', from).lte('period_month', month),
+    supabase.from('rent_month_status').select('unit_id, period_month, status, amount_due, amount_paid, due_on, grace_end_on, paid_in_full_on, computed_at').gte('period_month', from).lte('period_month', month),
     supabase.from('rent_payments').select('id, unit_id, period_month, payer_label, amount, received_on, proof_drive_url, voided_at').eq('period_month', month),
     supabase.from('rent_messages').select('unit_id, period_month, kind, state, sent_on').eq('period_month', month),
     supabase.from('v_rent_owed_lines').select('unit_id, period_month, owed').lte('period_month', month),

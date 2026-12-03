@@ -15,7 +15,7 @@ export interface RentLease {
 export interface RentMonthRow {
   unit_id: string; period_month: string; status: RentStatus
   amount_due: number | string; amount_paid: number | string
-  due_on: string; grace_end_on: string; paid_in_full_on: string | null
+  due_on: string; grace_end_on: string; paid_in_full_on: string | null; computed_at?: string | null
 }
 export interface RentPayment {
   id: string; unit_id: string; period_month: string; payer_label: string | null
@@ -34,7 +34,7 @@ export interface RentLogData {
   owedLines: OwedLine[]; ontime: OnTime12[]
 }
 
-export type Dot = 'g' | 'y' | 'r' | 'n'
+export type Dot = 'g' | 'y' | 'r' | 'n' | 'o'
 export interface UnitRowModel {
   unit: RentUnit; tenants: string[]; rent: number; paid: number; owed: number
   statusText: string; statusTone: 'ok' | 'part' | 'late' | 'due'; dots: Dot[]
@@ -47,5 +47,6 @@ export interface PropertyModel {
 }
 export interface RentMonthModel {
   properties: PropertyModel[]
+  computedAt: string | null
   totals: { expected: number; collected: number; owed: number; unitsPaid: number; units: number; owedUnits: number; onTimeRate: number | null; onTimeOf: number; onTimeCounted: number }
 }
