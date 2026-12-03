@@ -55,7 +55,7 @@ export function FinancialAccountsSection({ propertyId, llcId, llcLabel }: Financ
   const {
     accounts: llcAccounts,
     loading: llcLoading,
-    error: llcError,
+    loadError: llcLoadError,
   } = useFinancialAccounts(undefined, llcId ?? undefined)
 
   const sharedAccounts = llcId && (
@@ -67,8 +67,8 @@ export function FinancialAccountsSection({ propertyId, llcId, llcLabel }: Financ
       <h4 className="property-details-title">Shared — {llcLabel}</h4>
       {llcLoading ? (
         <p>Loading…</p>
-      ) : llcError ? (
-        <p role="alert">Shared accounts could not be loaded: {llcError}</p>
+      ) : llcLoadError ? (
+        <p role="alert">Shared accounts could not be loaded: {llcLoadError}</p>
       ) : (
         <FinancialAccountList accounts={llcAccounts} readOnly />
       )}
