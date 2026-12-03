@@ -3,13 +3,12 @@ import { useAuth } from '../../shared/auth/AuthContext'
 import {
   createFinancialAccount,
   isValidLastFour,
-  listLlcFinancialAccounts,
-  listPropertyFinancialAccounts,
   setFinancialAccountArchived,
   updateFinancialAccount,
   type FinancialAccount,
   type FinancialAccountInput,
 } from './financialAccountsQueries'
+import { readScopedFinancialAccounts } from './financialAccountsScope'
 
 // Roadmap 7.40 — shared by both the property page's Financial accounts
 // box and the new LLC-level accounts panel (Settings → Organization
@@ -33,18 +32,24 @@ export function useFinancialAccounts(propertyId?: string, llcId?: string) {
 
   const refresh = useCallback(async () => {
     if (!accountId) return
+    // ZMRRE-20 — nothing to look up (e.g. a property with no
+    // authoritative LLC): explicit unset state, no request, no error.
+    if (!propertyId && !llcId) {
+      setAccounts([])
+      setError(null)
+      setLoading(false)
+      return
+    }
     setLoading(true)
-    const { data, error: fetchError } = propertyId
-      ? await listPropertyFinancialAccounts(accountId, propertyId)
-      : await listLlcFinancialAccounts(accountId, llcId!)
+    const result = await readScopedFinancialAccounts(accountId, propertyId, llcId)
     setLoading(false)
 
-    if (fetchError) {
-      setError(fetchError.message)
+    if (result.status === 'error') {
+      setError(result.message)
       return
     }
     setError(null)
-    setAccounts(data ?? [])
+    setAccounts(result.status === 'ok' ? result.accounts : [])
   }, [accountId, propertyId, llcId])
 
   useEffect(() => {
@@ -85,7 +90,11 @@ export function useFinancialAccounts(propertyId?: string, llcId?: string) {
     }
 
     setSaving(true)
-    const scope = propertyId ? { propertyId } : { llcId: llcId! }
+    if (!propertyId && !llcId) {
+      setError('Choose a property or entity before adding a financial account.')
+      return
+    }
+    const scope = propertyId ? { propertyId } : { llcId: llcId as string }
     const { error: saveError } = await createFinancialAccount(accountId, scope, input)
     setSaving(false)
 

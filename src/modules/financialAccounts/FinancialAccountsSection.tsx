@@ -46,10 +46,16 @@ export function FinancialAccountsSection({ propertyId, llcId, llcLabel }: Financ
   } = useFinancialAccounts(propertyId)
 
   // Roadmap 7.40 — the LLC's shared accounts, read-only here regardless
-  // of this box's own view/edit state. Hook only actually fetches when
-  // llcId is truthy (its own effect is keyed off it), so this is a
-  // no-op/empty list for an Individual-ownership property.
-  const { accounts: llcAccounts, loading: llcLoading } = useFinancialAccounts(undefined, llcId ?? undefined)
+  // of this box's own view/edit state. With no llcId (Individual,
+  // unconfirmed or multi-owner property) the hook is in its explicit
+  // unset state: no request is made (ZMRRE-20), and the shared block
+  // below is not rendered. A real read failure is shown, never an
+  // empty list.
+  const {
+    accounts: llcAccounts,
+    loading: llcLoading,
+    error: llcError,
+  } = useFinancialAccounts(undefined, llcId ?? undefined)
 
   const sharedAccounts = llcId && (
     <>
@@ -58,7 +64,13 @@ export function FinancialAccountsSection({ propertyId, llcId, llcLabel }: Financ
           is .property-details-title (see PropertySummary.tsx's own
           "Details"/"Ownership" sub-headings), not a bare <h4>. */}
       <h4 className="property-details-title">Shared — {llcLabel}</h4>
-      {llcLoading ? <p>Loading…</p> : <FinancialAccountList accounts={llcAccounts} readOnly />}
+      {llcLoading ? (
+        <p>Loading…</p>
+      ) : llcError ? (
+        <p role="alert">Shared accounts could not be loaded: {llcError}</p>
+      ) : (
+        <FinancialAccountList accounts={llcAccounts} readOnly />
+      )}
     </>
   )
 
