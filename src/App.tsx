@@ -9,6 +9,7 @@ import { EntityProfile } from './modules/llcs/EntityProfile'
 import { CaptureInbox } from './modules/capture/CaptureInbox'
 import { ReconciliationQueue } from './modules/captureTriage/ReconciliationQueue'
 import { RentOps } from './modules/rentOps/RentOps'
+import { RentLog } from './modules/rentLog/RentLog'
 import { Financials } from './modules/financials/Financials'
 import { MortgagePortfolio } from './modules/mortgagePayoff/MortgagePortfolio'
 import { CommandCenter } from './modules/commandCenter/CommandCenter'
@@ -38,6 +39,7 @@ function App() {
           <Route path="/entities/:id" element={<EntityProfile />} />
           <Route path="/capture" element={<CaptureInbox />} />
           <Route path="/reconciliation" element={<ReconciliationQueue />} />
+          <Route path="/rent" element={<RentLog />} />
           <Route path="/rent-ops" element={<RentOps />} />
           <Route path="/financials" element={<Financials />} />
           <Route path="/command-center" element={<CommandCenter />} />

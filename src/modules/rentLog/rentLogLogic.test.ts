@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest'
+import { addMonths, buildMonthModel } from './rentLogLogic'
+import type { RentLogData, RentMonthRow } from './rentLogTypes'
+
+const M = '2026-12-01'
+const row = (unit_id: string, period_month: string, status: RentMonthRow['status'], due: number, paid: number, paidOn: string | null = null): RentMonthRow =>
+  ({ unit_id, period_month, status, amount_due: due, amount_paid: String(paid), due_on: period_month, grace_end_on: period_month.slice(0, 8) + '05', paid_in_full_on: paidOn })
+
+const data: RentLogData = {
+  properties: [{ id: 'p1', name: 'Prop A', address: null }, { id: 'p2', name: null, address: '1 Main St' }],
+  units: [
+    { id: 'u1', property_id: 'p1', unit_label: 'Unit 1', drive_folder_url: null },
+    { id: 'u2', property_id: 'p2', unit_label: 'House', drive_folder_url: null },
+  ],
+  leases: [{ id: 'l1', unit_id: 'u1', rent_amount: 2500, start_date: '2026-09-01', end_date: '2027-08-31', renewal_outreach_date: '2027-06-01', lease_url: null, tenants: ['T1'] }],
+  months: [
+    row('u1', '2026-11-01', 'paid_in_grace', 2500, 2500, '2026-11-04'),
+    row('u1', '2026-12-01', 'paid_on_time', 2500, 2500, '2026-12-01'),
+    row('u2', '2026-12-01', 'due', 2560, 0),
+  ],
+  payments: [{ id: 'x', unit_id: 'u1', period_month: M, payer_label: 'T1', amount: 2500, received_on: '2026-12-01', proof_drive_url: null, voided_at: null },
+    { id: 'v', unit_id: 'u1', period_month: M, payer_label: 'T1', amount: 9, received_on: '2026-12-01', proof_drive_url: null, voided_at: '2026-12-02T00:00:00Z' }],
+  messages: [{ unit_id: 'u1', period_month: M, kind: 'invoice', state: 'sent', sent_on: '2026-11-25' }],
+  owedLines: [{ unit_id: 'u2', period_month: M, owed: '2560' }],
+  ontime: [{ unit_id: 'u1', months_counted: 4, months_on_time: 3 }, { unit_id: 'u2', months_counted: 0, months_on_time: 0 }],
+}
+
+describe('rent log month model', () => {
+  const m = buildMonthModel(data, M)
+  it('keeps each property separate and falls back to address for the name', () => {
+    expect(m.properties.map((p) => p.name)).toEqual(['Prop A', '1 Main St'])
+    expect(m.properties[0].allPaid).toBe(true)
+    expect(m.properties[1].allPaid).toBe(false)
+  })
+  it('uses the approved status words', () => {
+    expect(m.properties[0].rows[0].statusText).toBe('Paid on time · Dec 1')
+    expect(m.properties[1].rows[0].statusText).toBe('Due · grace to Dec 5')
+  })
+  it('builds six dots ending at the selected month, no record is grey', () => {
+    expect(m.properties[0].rows[0].dots).toEqual(['n', 'n', 'n', 'n', 'y', 'g'])
+  })
+  it('owed comes from owed lines, voided payments are hidden', () => {
+    expect(m.properties[1].rows[0].owed).toBe(2560)
+    expect(m.properties[0].rows[0].payments.map((p) => p.id)).toEqual(['x'])
+  })
+  it('message state carries its own sent date, default none', () => {
+    expect(m.properties[0].rows[0].messages.invoice).toEqual({ state: 'sent', sent_on: '2026-11-25' })
+    expect(m.properties[0].rows[0].messages.receipt.state).toBe('none')
+  })
+  it('totals and on-time rate, missing history is not 0%', () => {
+    expect(m.totals).toMatchObject({ expected: 5060, collected: 2500, owed: 2560, unitsPaid: 1, units: 2, owedUnits: 1, onTimeRate: 75 })
+    expect(buildMonthModel({ ...data, ontime: [] }, M).totals.onTimeRate).toBeNull()
+  })
+  it('month arithmetic crosses year ends', () => {
+    expect(addMonths('2026-12-01', 1)).toBe('2027-01-01')
+    expect(addMonths('2026-01-01', -2)).toBe('2025-11-01')
+  })
+})

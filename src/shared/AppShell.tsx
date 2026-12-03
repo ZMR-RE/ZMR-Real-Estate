@@ -5,6 +5,7 @@ const NAV_ITEMS = [
   { to: '/properties', label: 'Properties' },
   { to: '/capture', label: 'Quick capture' },
   { to: '/reconciliation', label: 'Action queue' },
+  { to: '/rent', label: 'Rent' },
   { to: '/rent-ops', label: 'Rent ops' },
   { to: '/financials', label: 'Financials & tax' },
   { to: '/command-center', label: 'Command center' },

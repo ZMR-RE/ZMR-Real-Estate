@@ -1,0 +1,72 @@
+import type { Dot, MessageKind, RentLogData, RentMonthModel, RentMonthRow, UnitRowModel } from './rentLogTypes'
+
+const n = (v: number | string | null | undefined) => Number(v ?? 0)
+const shortDate = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+
+export function addMonths(month: string, delta: number): string {
+  const [y, m] = month.split('-').map(Number)
+  const d = new Date(Date.UTC(y, m - 1 + delta, 1))
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-01`
+}
+
+const DOT: Record<RentMonthRow['status'], Dot> = { paid_on_time: 'g', paid_in_grace: 'y', partly_paid: 'r', late: 'r', due: 'n' }
+
+function statusFor(row: RentMonthRow | undefined): Pick<UnitRowModel, 'statusText' | 'statusTone'> {
+  if (!row) return { statusText: 'No rent record', statusTone: 'due' }
+  const paidOn = row.paid_in_full_on ? ` · ${shortDate(row.paid_in_full_on)}` : ''
+  switch (row.status) {
+    case 'paid_on_time': return { statusText: `Paid on time${paidOn}`, statusTone: 'ok' }
+    case 'paid_in_grace': return { statusText: `Paid in grace${paidOn}`, statusTone: 'part' }
+    case 'partly_paid': return { statusText: 'Partly paid', statusTone: 'part' }
+    case 'late': return { statusText: 'Late', statusTone: 'late' }
+    default: return { statusText: `Due · grace to ${shortDate(row.grace_end_on)}`, statusTone: 'due' }
+  }
+}
+
+// month is the first day of the selected month (YYYY-MM-01). Owed comes from
+// v_rent_owed_lines (earlier unpaid months included); nothing here adds money
+// across property entities except the owner overview totals, which the picture
+// labels as overview only.
+export function buildMonthModel(data: RentLogData, month: string): RentMonthModel {
+  const last6 = Array.from({ length: 6 }, (_, i) => addMonths(month, i - 5))
+  const properties = data.properties.map((property) => {
+    const units = data.units.filter((u) => u.property_id === property.id)
+    const rows: UnitRowModel[] = units.map((unit) => {
+      const unitMonths = data.months.filter((m) => m.unit_id === unit.id)
+      const cur = unitMonths.find((m) => m.period_month === month)
+      const lease = data.leases.find((l) => l.unit_id === unit.id) ?? null
+      const owedLines = data.owedLines.filter((o) => o.unit_id === unit.id && o.period_month <= month)
+      const messages = {} as UnitRowModel['messages']
+      for (const kind of ['invoice', 'receipt', 'late_notice'] as MessageKind[]) {
+        const msg = data.messages.find((x) => x.unit_id === unit.id && x.period_month === month && x.kind === kind)
+        messages[kind] = { state: msg?.state ?? 'none', sent_on: msg?.sent_on ?? null }
+      }
+      return {
+        unit, tenants: lease?.tenants ?? [], lease,
+        rent: cur ? n(cur.amount_due) : n(lease?.rent_amount),
+        paid: cur ? n(cur.amount_paid) : 0,
+        owed: owedLines.reduce((s, o) => s + n(o.owed), 0),
+        ...statusFor(cur),
+        dots: last6.map((m) => { const r = unitMonths.find((x) => x.period_month === m); return r ? DOT[r.status] : 'n' }),
+        payments: data.payments.filter((p) => p.unit_id === unit.id && p.period_month === month && !p.voided_at),
+        messages, owedLines,
+      }
+    })
+    const due = rows.reduce((s, r) => s + r.rent, 0)
+    const paid = rows.reduce((s, r) => s + r.paid, 0)
+    const owed = rows.reduce((s, r) => s + r.owed, 0)
+    return { property, name: property.name || property.address || 'Property', rows, due, paid, owed, allPaid: rows.length > 0 && owed === 0 && rows.every((r) => r.statusTone === 'ok' || r.statusText.startsWith('Paid')) }
+  })
+  const rows = properties.flatMap((p) => p.rows)
+  const counted = data.ontime.reduce((s, o) => s + o.months_counted, 0)
+  const onTime = data.ontime.reduce((s, o) => s + o.months_on_time, 0)
+  return {
+    properties,
+    totals: {
+      expected: rows.reduce((s, r) => s + r.rent, 0), collected: rows.reduce((s, r) => s + r.paid, 0),
+      owed: rows.reduce((s, r) => s + r.owed, 0), unitsPaid: rows.filter((r) => r.statusText.startsWith('Paid')).length,
+      units: rows.length, owedUnits: rows.filter((r) => r.owed > 0).length,
+      onTimeRate: counted > 0 ? Math.round((100 * onTime) / counted) : null, onTimeOf: onTime, onTimeCounted: counted,
+    },
+  }
+}
