@@ -20,6 +20,9 @@ export function useFinancialAccounts(propertyId?: string, llcId?: string) {
   const [accounts, setAccounts] = useState<FinancialAccount[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  // Load failures are kept apart from save/validation errors so a failed
+  // read renders instead of (never beside) a list, and clears stale rows.
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [isAdding, setIsAdding] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -37,6 +40,7 @@ export function useFinancialAccounts(propertyId?: string, llcId?: string) {
     if (!propertyId && !llcId) {
       setAccounts([])
       setError(null)
+      setLoadError(null)
       setLoading(false)
       return
     }
@@ -45,9 +49,11 @@ export function useFinancialAccounts(propertyId?: string, llcId?: string) {
     setLoading(false)
 
     if (result.status === 'error') {
-      setError(result.message)
+      setAccounts([])
+      setLoadError(result.message)
       return
     }
+    setLoadError(null)
     setError(null)
     setAccounts(result.status === 'ok' ? result.accounts : [])
   }, [accountId, propertyId, llcId])
@@ -89,11 +95,11 @@ export function useFinancialAccounts(propertyId?: string, llcId?: string) {
       return
     }
 
-    setSaving(true)
     if (!propertyId && !llcId) {
       setError('Choose a property or entity before adding a financial account.')
       return
     }
+    setSaving(true)
     const scope = propertyId ? { propertyId } : { llcId: llcId as string }
     const { error: saveError } = await createFinancialAccount(accountId, scope, input)
     setSaving(false)
@@ -147,6 +153,7 @@ export function useFinancialAccounts(propertyId?: string, llcId?: string) {
     setShowArchived,
     loading,
     error,
+    loadError,
     isAdding,
     editingId,
     saving,

@@ -34,6 +34,7 @@ export function FinancialAccountsSection({ propertyId, llcId, llcLabel }: Financ
     setShowArchived,
     loading,
     error,
+    loadError,
     isAdding,
     editingId,
     saving,
@@ -94,7 +95,13 @@ export function FinancialAccountsSection({ propertyId, llcId, llcLabel }: Financ
       view={
         <>
           {error && <p role="alert">{error}</p>}
-          {loading ? <p>Loading…</p> : <FinancialAccountList accounts={accounts} readOnly />}
+          {loading ? (
+            <p>Loading…</p>
+          ) : loadError ? (
+            <p role="alert">Financial accounts could not be loaded: {loadError}</p>
+          ) : (
+            <FinancialAccountList accounts={accounts} readOnly />
+          )}
           {sharedAccounts}
         </>
       }
@@ -104,6 +111,8 @@ export function FinancialAccountsSection({ propertyId, llcId, llcLabel }: Financ
 
           {loading ? (
             <p>Loading…</p>
+          ) : loadError ? (
+            <p role="alert">Financial accounts could not be loaded: {loadError}</p>
           ) : (
             <FinancialAccountList
               accounts={accounts}
