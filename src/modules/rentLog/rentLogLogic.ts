@@ -60,7 +60,7 @@ export function buildMonthModel(data: RentLogData, month: string): RentMonthMode
       }
       return {
         unit, tenants: lease?.tenants ?? [], lease,
-        rent: cur ? n(cur.amount_due) : n(lease?.rent_amount),
+        rent: cur ? n(cur.amount_due) : activeIn(lease, month) ? n(lease?.rent_amount) : 0,
         paid: cur ? n(cur.amount_paid) : 0,
         owed: owedLines.reduce((s, o) => s + n(o.owed), 0),
         ...statusFor(cur, activeIn(lease, month)),
@@ -89,7 +89,7 @@ export function buildMonthModel(data: RentLogData, month: string): RentMonthMode
     totals: {
       expected: rows.reduce((s, r) => s + r.rent, 0), collected: rows.reduce((s, r) => s + r.paid, 0),
       owed: rows.reduce((s, r) => s + r.owed, 0), unitsPaid: rows.filter((r) => r.statusText.startsWith('Paid')).length,
-      units: rows.length, owedUnits: rows.filter((r) => r.owed > 0).length,
+      units: rows.filter((r) => r.rent > 0 || r.statusText !== 'No rent record').length, owedUnits: rows.filter((r) => r.owed > 0).length,
       onTimeRate: counted > 0 ? Math.round((100 * onTime) / counted) : null, onTimeOf: onTime, onTimeCounted: counted,
     },
   }

@@ -60,6 +60,14 @@ describe('rent log month model', () => {
     expect(f.properties[0].rows[0].dots[5]).toBe('o')
     expect(f.properties[1].rows[0].statusText).toBe('No rent record')
   })
+  it('ended lease adds no expected rent and is not counted as a unit', () => {
+    const d3 = { ...data, leases: [{ ...data.leases[0], end_date: '2027-02-12' }] }
+    const m3 = buildMonthModel(d3, '2027-03-01')
+    expect(m3.properties[0].rows[0].rent).toBe(0)
+    expect(m3.totals.expected).toBe(0)
+    expect(m3.totals.units).toBe(0)
+    expect(buildMonthModel(data, '2026-12-01').totals.units).toBe(2)
+  })
   it('newest stamp decides: old month stale, current month fresh shows no notice', () => {
     const d2 = { ...data, months: [{ ...row('u1', '2026-05-01', 'paid_on_time', 2500, 2500), computed_at: '2026-05-02T00:00:00Z' }, { ...row('u1', '2026-12-01', 'paid_on_time', 2500, 2500), computed_at: '2026-12-03T10:00:00Z' }] }
     const m2 = buildMonthModel(d2, M)
