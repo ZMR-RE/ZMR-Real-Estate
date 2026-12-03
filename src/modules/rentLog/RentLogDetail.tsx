@@ -6,7 +6,7 @@ const KIND_LABEL: Record<MessageKind, string> = { invoice: 'Invoice', receipt: '
 function chip(state: string, sentOn: string | null) {
   if (state === 'sent') return <span className="rl-chip rl-ok">Sent{sentOn ? ` ${longDate(sentOn)}` : ''}</span>
   if (state === 'drafted') return <span className="rl-chip rl-due">Drafted · ready</span>
-  return <span className="rl-chip rl-none">Not needed</span>
+  return <span className="rl-chip rl-none">Not drafted</span>
 }
 
 // Read-only. Nothing in this component sends, pays or posts anything.

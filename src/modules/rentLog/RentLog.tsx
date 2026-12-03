@@ -2,7 +2,7 @@ import './rentLog.css'
 import { RentLogProperty } from './RentLogProperty'
 import { useRentLog } from './useRentLog'
 import { longDate, money } from './rentLogFormat'
-import { DOT_LABEL, DOT_SYMBOL, feedStale } from './rentLogLogic'
+import { DOT_LABEL, DOT_SYMBOL, addMonths, feedStale } from './rentLogLogic'
 
 export function RentLog() {
   const { month, model, loading, error, open, prev, next, toggle } = useRentLog()
@@ -12,9 +12,9 @@ export function RentLog() {
       <div className="rl-top">
         <div><h1>Rent</h1><div className="rl-subtitle">{longDate(month, true)} · due the 1st · grace from each lease</div></div>
         <div className="rl-pills">
-          <button type="button" className="rl-pill" onClick={prev}>‹ Prev</button>
+          <button type="button" className="rl-pill" onClick={prev}>‹ {longDate(addMonths(month, -1), true).split(' ')[0].slice(0, 3)}</button>
           <span className="rl-pill rl-on">{longDate(month, true)}</span>
-          <button type="button" className="rl-pill" onClick={next}>Next ›</button>
+          <button type="button" className="rl-pill" onClick={next}>{longDate(addMonths(month, 1), true).split(' ')[0].slice(0, 3)} ›</button>
         </div>
       </div>
       {error && <p role="alert">{error}</p>}

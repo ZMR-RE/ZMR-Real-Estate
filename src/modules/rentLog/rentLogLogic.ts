@@ -13,6 +13,12 @@ export function feedStale(computedAt: string | null, now = Date.now()): boolean 
   return now - new Date(computedAt).getTime() > STALE_AFTER_HOURS * 3600 * 1000
 }
 
+// A lease covers a month when it starts on or before the month's last day and has not ended before the month starts.
+export function activeIn(lease: { start_date: string; end_date: string | null } | null, month: string): boolean {
+  if (!lease) return false
+  return lease.start_date < addMonths(month, 1) && (!lease.end_date || lease.end_date >= month)
+}
+
 export function addMonths(month: string, delta: number): string {
   const [y, m] = month.split('-').map(Number)
   const d = new Date(Date.UTC(y, m - 1 + delta, 1))
@@ -21,7 +27,8 @@ export function addMonths(month: string, delta: number): string {
 
 const DOT: Record<RentMonthRow['status'], Dot> = { paid_on_time: 'g', paid_in_grace: 'y', partly_paid: 'r', late: 'r', due: 'o' }
 
-function statusFor(row: RentMonthRow | undefined): Pick<UnitRowModel, 'statusText' | 'statusTone'> {
+function statusFor(row: RentMonthRow | undefined, leaseActive = false): Pick<UnitRowModel, 'statusText' | 'statusTone'> {
+  if (!row && leaseActive) return { statusText: 'Due', statusTone: 'due' }
   if (!row) return { statusText: 'No rent record', statusTone: 'due' }
   const paidOn = row.paid_in_full_on ? ` · ${shortDate(row.paid_in_full_on)}` : ''
   switch (row.status) {
@@ -56,8 +63,8 @@ export function buildMonthModel(data: RentLogData, month: string): RentMonthMode
         rent: cur ? n(cur.amount_due) : n(lease?.rent_amount),
         paid: cur ? n(cur.amount_paid) : 0,
         owed: owedLines.reduce((s, o) => s + n(o.owed), 0),
-        ...statusFor(cur),
-        dots: last6.map((m) => { const r = unitMonths.find((x) => x.period_month === m); return r ? DOT[r.status] : 'n' }),
+        ...statusFor(cur, activeIn(lease, month)),
+        dots: last6.map((m) => { const r = unitMonths.find((x) => x.period_month === m); return r ? DOT[r.status] : activeIn(lease, m) && m >= month ? 'o' : 'n' }),
         payments: data.payments.filter((p) => p.unit_id === unit.id && p.period_month === month && !p.voided_at),
         messages, owedLines,
       }
@@ -70,7 +77,7 @@ export function buildMonthModel(data: RentLogData, month: string): RentMonthMode
   const rows = properties.flatMap((p) => p.rows)
   const counted = data.ontime.reduce((s, o) => s + o.months_counted, 0)
   const onTime = data.ontime.reduce((s, o) => s + o.months_on_time, 0)
-  const stamps = data.months.map((m) => m.computed_at).filter((x): x is string => !!x).sort()
+  const stamps = data.months.filter((m) => m.period_month === month).map((m) => m.computed_at).filter((x): x is string => !!x).sort()
   return {
     properties,
     computedAt: stamps.length ? stamps[0] : null,

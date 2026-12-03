@@ -38,3 +38,19 @@
  .rl-table td[data-label="Rent"],.rl-table td[data-label="Paid"],.rl-table td[data-label="Owed"]{text-align:right}.rl-table td[data-label]>*:last-child{text-align:right}
  .rl-chev{display:none}.rl-exp td{padding:0}.rl-detail{grid-template-columns:1fr}
 }
+
+/* Reset global table styles (src/index.css) inside the rent log: light surface, no clipping, tight rows. */
+.rent-log .rl-table{display:table;background:#fff;border:0;border-radius:0;margin-top:0;table-layout:fixed;width:100%}
+.rent-log .rl-table th,.rent-log .rl-table td{white-space:normal;padding:10px 14px;font-size:14px;color:var(--ink);border-bottom:0}
+.rent-log .rl-table td{border-top:1px solid var(--line)}
+.rent-log .rl-table thead th{position:static;padding-top:10px;color:var(--mut);background:#fbfcfe}
+.rent-log .rl-table td.rl-money{white-space:nowrap}
+.rent-log .rl-table col.c-unit{width:11%}.rent-log .rl-table col.c-ten{width:17%}.rent-log .rl-table col.c-num{width:9%}.rent-log .rl-table col.c-st{width:21%}.rent-log .rl-table col.c-dots{width:14%}.rent-log .rl-table col.c-chev{width:5%}
+.rent-log .rl-table th:nth-child(6){min-width:0}
+.rent-log .rl-exp td{background:#f8faff}
+.rent-log .rl-st{white-space:nowrap}
+@media(max-width:700px){
+ .rent-log .rl-table,.rent-log .rl-table thead{display:block}.rent-log .rl-table thead{display:none}
+ .rent-log .rl-table td.rl-chev{display:none!important}
+ .rent-log .rl-table td{padding:3px 0}
+}

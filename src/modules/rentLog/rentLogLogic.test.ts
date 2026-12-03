@@ -54,6 +54,12 @@ describe('rent log month model', () => {
   it('due-not-paid is an outlined dot, no record stays grey', () => {
     expect(buildMonthModel({ ...data, months: [row('u2', '2026-12-01', 'due', 2560, 0)] }, M).properties[1].rows[0].dots).toEqual(['n', 'n', 'n', 'n', 'n', 'o'])
   })
+  it('future month with an active lease is Due, not No record', () => {
+    const f = buildMonthModel(data, '2027-01-01')
+    expect(f.properties[0].rows[0].statusText).toBe('Due')
+    expect(f.properties[0].rows[0].dots[5]).toBe('o')
+    expect(f.properties[1].rows[0].statusText).toBe('No rent record')
+  })
   it('feed is stale after 36 hours of computed_at', () => {
     const now = Date.parse('2026-12-03T12:00:00Z')
     expect(feedStale('2026-12-02T12:00:00Z', now)).toBe(false)

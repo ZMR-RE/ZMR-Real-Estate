@@ -19,7 +19,7 @@ export function RentLogProperty({ model, open, onToggle }: Props) {
         </div>
       </header>
       <div className="rl-scroll">
-        <table className="rl-table">
+        <table className="rl-table"><colgroup><col className="c-unit" /><col className="c-ten" /><col className="c-num" /><col className="c-num" /><col className="c-num" /><col className="c-st" /><col className="c-dots" /><col className="c-chev" /></colgroup>
           <thead><tr><th>Unit</th><th>Tenant(s)</th><th>Rent</th><th>Paid</th><th>Owed</th><th>Status</th><th>Last 6 months</th><th /></tr></thead>
           <tbody>
             {model.rows.map((r) => (
