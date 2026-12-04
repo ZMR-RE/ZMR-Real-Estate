@@ -9,6 +9,9 @@ begin
      or exists (select 1 from payments where statement_ref is not null or notice_key is not null) then
     raise exception 'Rollback refused: rent_needs_decision or payments.statement_ref / notice_key hold data' using errcode = 'ZM384';
   end if;
+  if exists (select 1 from payments where method is not null and method not in ('zelle', 'check', 'cash', 'ach', 'other')) then
+    raise exception 'Rollback refused: payments.method holds capitalised words the strict check would reject' using errcode = 'ZM384';
+  end if;
   drop view if exists v_rent_property_status;
   drop view if exists v_rent_payments_unmapped;
   drop view if exists v_rent_month_evidence;
@@ -18,6 +21,8 @@ begin
   drop function if exists rent_needs_decision_same_account();
   drop function if exists rent_needs_decision_no_delete();
   alter table payments drop constraint if exists payments_verified_needs_statement;
+  alter table payments drop constraint if exists payments_method_check;
+  alter table payments add constraint payments_method_check check (method is null or method in ('zelle', 'check', 'cash', 'ach', 'other'));
   drop index if exists payments_notice_key_unique;
   alter table payments drop column if exists statement_ref, drop column if exists notice_key;
   create or replace view rent_month_status with (security_invoker = true) as

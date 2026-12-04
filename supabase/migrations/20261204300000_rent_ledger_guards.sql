@@ -4,7 +4,7 @@
 -- nothing here sends anything. Statements are separated by lines containing only "-- @@".
 --
 --   F3  Chicago date everywhere: the 114 view is replaced with (now() at time zone 'America/Chicago')::date instead of
---       current_date (UTC on Supabase), and every view below uses it too.
+--       the DB date (UTC on Supabase), and every view below uses it too.
 --   F2  payments.statement_ref (bank statement account plus line) and payments.notice_key (the Zelle/Gmail notice key the
 --       publisher upserts on, unique per account). A payment is bank-verified (verified_at set) only with a non-blank
 --       statement_ref. The check is NOT VALID: it guards every new write; rows written before it (Practice seed) are untouched.
@@ -19,6 +19,8 @@
 --       is dropped: status is computed from payments, so a stored-vs-payments mismatch cannot exist.
 --   Legacy v_rent_* views are rebuilt on the 114 view (same columns the Rent page reads). The ZMRRE-82 tables rent_payments,
 --       rent_messages and rent_month_status_legacy are left in place, untouched (they hold Practice data).
+--   Fix to 114: payments.method check is now case-insensitive. The existing Record payment screen writes pick-list words such as
+--       'Check' (the old-client test failed on the lowercase-only check). Other free-text methods are still refused: open question.
 --   Wording: notice-only month reads "Paid, received (not bank-checked)"; after the statement match "bank_verified".
 
 drop view if exists v_rent_property_status;
@@ -110,6 +112,11 @@ select account_id, property_id, unit_id, lease_id, period_month, invoice_id, sta
 from st;
 -- @@
 revoke all on rent_month_status from anon;
+-- @@
+alter table payments drop constraint payments_method_check;
+-- @@
+alter table payments add constraint payments_method_check
+  check (method is null or lower(btrim(method)) in ('zelle', 'check', 'cash', 'ach', 'other'));
 -- @@
 alter table payments add column statement_ref text, add column notice_key text;
 -- @@
