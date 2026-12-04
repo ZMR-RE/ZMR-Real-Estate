@@ -21,6 +21,7 @@ begin
   drop function if exists rent_needs_decision_same_account();
   drop function if exists rent_needs_decision_no_delete();
   drop function if exists rent_needs_decision_publisher_guard();
+  drop trigger if exists payments_ledger_fill on payments;
   create or replace function payments_ledger_fill() returns trigger
 language plpgsql set search_path = public as $$
 declare i invoices; l leases;
@@ -57,6 +58,8 @@ begin
   end if;
   return new;
 end $$;
+  create trigger payments_ledger_fill before insert or update of invoice_id, lease_id, period_month, paid_date on payments
+    for each row execute function payments_ledger_fill();
   drop trigger if exists payments_verified_needs_statement on payments;
   drop function if exists payments_verified_needs_statement();
   drop trigger if exists a0_payments_app_guard on payments;

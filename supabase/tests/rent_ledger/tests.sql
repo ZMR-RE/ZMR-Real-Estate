@@ -293,3 +293,23 @@ select t('manager cannot resolve a publisher row (owner-only first)', $q$update 
 reset role;
 select t('service role (Rahul resolve in the rent cycle) can resolve it', $q$update rent_needs_decision set resolved_at = now(), resolved_note = 'answered via Rahul' where note like 'publisher:%'$q$, 'ok');
 select a('publisher row resolved by the service role', $q$(select count(*) from rent_needs_decision where note like 'publisher:%' and resolved_at is not null) = 1$q$);
+
+-- r7 (Anjali): a payment cannot move to another business.
+reset role;
+insert into account_members (account_id, user_id, role) values ('b0000000-0000-0000-0000-00000000000b', 'cccccccc-0000-0000-0000-00000000000c', 'owner'), ('b0000000-0000-0000-0000-00000000000b', 'aaaaaaaa-0000-0000-0000-00000000000a', 'owner');
+insert into payments (account_id, invoice_id, amount, paid_date, method, notice_key, verified_at, statement_ref) select 'a0000000-0000-0000-0000-00000000000a', id, 100, (now() at time zone 'America/Chicago')::date, 'zelle', 'ZZ-MV-1', now(), 'ZZ-STMT-M line 1' from invoices where number = 'ZZ-L3-2';
+insert into payments (account_id, invoice_id, amount, paid_date, method, notice_key) select 'a0000000-0000-0000-0000-00000000000a', id, 100, (now() at time zone 'America/Chicago')::date, 'zelle', 'ZZ-MV-2' from invoices where number = 'ZZ-L3-2';
+set role authenticated;
+set request.jwt.claim.sub = 'cccccccc-0000-0000-0000-00000000000c';
+select t('manager of A who owns B cannot move a verified payment (clearing verified_at)', $q$update payments set account_id = 'b0000000-0000-0000-0000-00000000000b', verified_at = null where notice_key = 'ZZ-MV-1'$q$, 'ZM395');
+select t('manager of A who owns B cannot move an unverified payment', $q$update payments set account_id = 'b0000000-0000-0000-0000-00000000000b' where notice_key = 'ZZ-MV-2'$q$, 'ZM395');
+set request.jwt.claim.sub = 'aaaaaaaa-0000-0000-0000-00000000000a';
+select t('owner of both cannot move an unverified payment', $q$update payments set account_id = 'b0000000-0000-0000-0000-00000000000b' where notice_key = 'ZZ-MV-2'$q$, 'ZM395');
+select t('owner of both cannot move a verified payment', $q$update payments set account_id = 'b0000000-0000-0000-0000-00000000000b', verified_at = null where notice_key = 'ZZ-MV-1'$q$, 'ZM395');
+reset role;
+select t('service role moving a payment to a foreign account is refused (ZM388)', $q$update payments set account_id = 'b0000000-0000-0000-0000-00000000000b' where notice_key = 'ZZ-MV-2'$q$, 'ZM388');
+select a('0 payments whose account differs from their lease account', $q$(select count(*) from payments p join leases l on l.id = p.lease_id where l.account_id <> p.account_id) = 0$q$);
+select a('0 payments whose account differs from their invoice account', $q$(select count(*) from payments p join invoices i on i.id = p.invoice_id where i.account_id <> p.account_id) = 0$q$);
+select a('fill trigger fires on account_id', $q$(select pg_get_triggerdef(oid) like '%account_id%' from pg_trigger where tgname = 'payments_ledger_fill' and tgrelid = 'payments'::regclass)$q$);
+select t('clean up r7 rows', $q$delete from payments where notice_key in ('ZZ-MV-1', 'ZZ-MV-2')$q$, 'ok');
+select t('clean up r7 memberships', $q$delete from account_members where account_id = 'b0000000-0000-0000-0000-00000000000b' and user_id in ('cccccccc-0000-0000-0000-00000000000c', 'aaaaaaaa-0000-0000-0000-00000000000a')$q$, 'ok');

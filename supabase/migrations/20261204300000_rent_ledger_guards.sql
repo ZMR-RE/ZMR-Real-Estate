@@ -29,6 +29,8 @@
 --       making all payment writes owner-only is a decision for Rahul or Janki, not made here. Service-role scripts are unaffected.
 --   Publisher-opened decision rows (note starts 'publisher:') cannot be resolved or re-noted by an app role (ZM394): they are
 --       answered through Rahul's resolve in the rent cycle (service role). Chosen over a UI-only rule so it holds for any client.
+--   A payment cannot change account: app roles get ZM395 in payments_app_guard, and the payments_ledger_fill trigger now also
+--       fires on account_id so the service role gets ZM388/ZM389 when the account no longer matches the invoice or lease.
 --   Wording: notice-only month reads "Paid, received (not bank-checked)"; after the statement match "bank_verified".
 
 drop view if exists v_rent_property_status;
@@ -177,6 +179,11 @@ begin
   return new;
 end $$;
 -- @@
+drop trigger if exists payments_ledger_fill on payments;
+-- @@
+create trigger payments_ledger_fill before insert or update of invoice_id, lease_id, period_month, paid_date, account_id on payments
+  for each row execute function payments_ledger_fill();
+-- @@
 create trigger payments_verified_needs_statement before insert or update on payments
   for each row execute function payments_verified_needs_statement();
 -- @@
@@ -192,6 +199,9 @@ begin
   end if;
   if tg_op = 'DELETE' then
     raise exception 'Payments are never deleted from the app' using errcode = 'ZM383';
+  end if;
+  if tg_op = 'UPDATE' and new.account_id is distinct from old.account_id then
+    raise exception 'A payment cannot be moved to another account' using errcode = 'ZM395';
   end if;
   if (tg_op = 'INSERT' and (new.verified_at is not null or new.verified_by is not null or new.statement_ref is not null or new.notice_key is not null))
      or (tg_op = 'UPDATE' and (new.verified_at is distinct from old.verified_at or new.verified_by is distinct from old.verified_by
