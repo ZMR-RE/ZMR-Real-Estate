@@ -23,7 +23,7 @@
   --danger-bg: rgba(181, 68, 47, 0.09);
   --danger-border: rgba(181, 68, 47, 0.35);
 
-  --warning: #9a6420;
+  --warning: #8a5a1c; /* darkened from #9a6420: 12px bold warning text on --warning-bg was 4.39:1, now 5.2:1 (AA) */
   --warning-bg: rgba(154, 100, 32, 0.1);
   --warning-border: rgba(154, 100, 32, 0.35);
 
@@ -805,6 +805,17 @@ button[type='submit']:hover:not(:disabled) {
   border-color: var(--accent);
   color: #fff;
   font-weight: 700;
+}
+
+/* Dark mode: the accent is a light blue, so white text on a selected button
+   measured 2.53:1. Dark page-background text on the accent fill is 7.1:1. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) [role='group'] button[aria-pressed='true'] {
+    color: var(--bg);
+  }
+}
+:root[data-theme='dark'] [role='group'] button[aria-pressed='true'] {
+  color: var(--bg);
 }
 
 /* ============================================================

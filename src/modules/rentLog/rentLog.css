@@ -95,3 +95,10 @@
 .rent-log .rl-kpi,.rent-log .rl-prop,.rent-log .rl-box,.rent-log .rl-strip{color:var(--ink)}
 .rent-log .rl-table td.rl-red{color:var(--red)}
 .rent-log .rl-table th{white-space:normal}
+
+/* Status chips: solid fills (tint mixed into the surface) so a hovered row's tint cannot stack under them and cut contrast */
+.rent-log .rl-st.rl-ok{background:color-mix(in srgb,var(--success) 10%,var(--surface))}
+.rent-log .rl-st.rl-part{background:color-mix(in srgb,var(--warning) 10%,var(--surface))}
+.rent-log .rl-st.rl-late{background:color-mix(in srgb,var(--danger) 9%,var(--surface))}
+.rent-log .rl-st.rl-due{background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
+.rent-log .rl-lease90{background:color-mix(in srgb,var(--warning) 10%,var(--surface))}
