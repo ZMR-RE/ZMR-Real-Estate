@@ -253,3 +253,28 @@ select t('item 8: a new verified payment still needs a statement_ref', $q$insert
 reset role;
 select t('service role may update and delete (publisher, seed removal)', $q$update payments set notice_key = 'ZZ-NOTICE-3d' where notice_key = 'ZZ-NOTICE-3c'$q$, 'ok');
 select t('service role may delete', $q$delete from payments where notice_key = 'ZZ-NOTICE-3d'$q$, 'ok');
+
+-- r5 (Anjali): a verified payment cannot be changed under its evidence.
+reset role;
+insert into payments (account_id, invoice_id, amount, paid_date, method, notice_key, verified_at, statement_ref) select 'a0000000-0000-0000-0000-00000000000a', id, 100, (now() at time zone 'America/Chicago')::date, 'zelle', 'ZZ-VER-1', now(), 'ZZ-STMT-V line 1' from invoices where number = 'ZZ-L3-2';
+insert into payments (account_id, invoice_id, amount, paid_date, method, notice_key) select 'a0000000-0000-0000-0000-00000000000a', id, 100, (now() at time zone 'America/Chicago')::date, 'zelle', 'ZZ-UNV-1' from invoices where number = 'ZZ-L3-2';
+set role authenticated;
+set request.jwt.claim.sub = 'cccccccc-0000-0000-0000-00000000000c';
+select t('manager cannot change amount of a verified payment', $q$update payments set amount = 1450 where notice_key = 'ZZ-VER-1'$q$, 'ZM370');
+select t('manager cannot change paid_date of a verified payment', $q$update payments set paid_date = (now() at time zone 'America/Chicago')::date - 3 where notice_key = 'ZZ-VER-1'$q$, 'ZM370');
+select t('manager cannot change period_month of a verified payment', $q$update payments set period_month = date_trunc('month', current_date - interval '2 months')::date where notice_key = 'ZZ-VER-1'$q$, 'ZM370');
+select t('manager cannot change lease_id of a verified payment', $q$update payments set lease_id = null where notice_key = 'ZZ-VER-1'$q$, 'ZM370');
+select t('manager cannot change invoice_id of a verified payment', $q$update payments set invoice_id = null where notice_key = 'ZZ-VER-1'$q$, 'ZM370');
+select t('manager may still change an unverified payment (existing behaviour)', $q$update payments set amount = 101 where notice_key = 'ZZ-UNV-1'$q$, 'ok');
+select t('manager may still change the date of an unverified payment', $q$update payments set paid_date = (now() at time zone 'America/Chicago')::date - 1 where notice_key = 'ZZ-UNV-1'$q$, 'ok');
+set request.jwt.claim.sub = 'dddddddd-0000-0000-0000-00000000000d';
+select t('viewer cannot change a verified payment', $q$update payments set amount = 1450 where notice_key = 'ZZ-VER-1'$q$, 'ZM370');
+set request.jwt.claim.sub = 'aaaaaaaa-0000-0000-0000-00000000000a';
+select t('owner changing a verified amount without clearing verified_at is refused (ZM393)', $q$update payments set amount = 120 where notice_key = 'ZZ-VER-1'$q$, 'ZM393');
+select t('owner may change it when clearing verified_at in the same update', $q$update payments set amount = 120, verified_at = null where notice_key = 'ZZ-VER-1'$q$, 'ok');
+select a('the changed payment is no longer bank-verified', $q$(select verified_at is null and amount = 120 from payments where notice_key = 'ZZ-VER-1')$q$);
+select t('owner may change an unverified payment freely', $q$update payments set amount = 100 where notice_key = 'ZZ-UNV-1'$q$, 'ok');
+reset role;
+select t('service role may change a verified row (publisher, repair scripts)', $q$update payments set verified_at = now(), statement_ref = 'ZZ-STMT-V line 1' where notice_key = 'ZZ-VER-1'$q$, 'ok');
+select t('service role amount change on a verified row allowed', $q$update payments set amount = 100 where notice_key = 'ZZ-VER-1'$q$, 'ok');
+select t('clean up the two r5 payments', $q$delete from payments where notice_key in ('ZZ-VER-1', 'ZZ-UNV-1')$q$, 'ok');

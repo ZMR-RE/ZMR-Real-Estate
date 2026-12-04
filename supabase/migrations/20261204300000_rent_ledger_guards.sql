@@ -196,6 +196,17 @@ begin
                                or new.statement_ref is distinct from old.statement_ref or new.notice_key is distinct from old.notice_key)) then
     perform invoice_require_owner(acct);
   end if;
+  -- A bank-verified payment cannot be changed under its evidence: money fields on a verified row are owner-only,
+  -- and the owner must clear verified_at in the same update so a changed payment is never left bank-verified.
+  if tg_op = 'UPDATE' and old.verified_at is not null
+     and (new.amount is distinct from old.amount or new.paid_date is distinct from old.paid_date
+          or new.lease_id is distinct from old.lease_id or new.period_month is distinct from old.period_month
+          or new.invoice_id is distinct from old.invoice_id or new.account_id is distinct from old.account_id) then
+    perform invoice_require_owner(acct);
+    if new.verified_at is not null then
+      raise exception 'Clear verified_at when changing a bank-verified payment' using errcode = 'ZM393';
+    end if;
+  end if;
   return new;
 end $$;
 -- @@
