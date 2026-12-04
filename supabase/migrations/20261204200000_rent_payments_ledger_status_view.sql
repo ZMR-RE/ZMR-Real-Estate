@@ -12,7 +12,8 @@
 --   paid >= due:  paid_in_full_on <= due_on -> paid_on_time; <= grace_end_on -> paid_in_grace;
 --                 later -> paid_late (balance 0; six statuses, Rahul ruling 2026-12-04)
 --   paid <  due:  today > grace_end_on -> late; else paid > 0 -> partly_paid; else due
--- days_late: paid in full -> full-payment date minus due_on; past grace and unpaid/short -> today minus due_on; inside grace and unpaid -> 0.
+-- days_late (Rahul ruling): late = today - due_on; paid_late = paid_in_full_on - due_on; every other status 0.
+-- Payments are summed by lease and month straight from payments (with or without an invoice); each row counts once.
 -- computed_at is a null placeholder so the existing Rent page select keeps working until R1 replaces it.
 -- Archived leases and leases without rent_amount produce no rows. Window: 24 months back to next month.
 
@@ -26,6 +27,63 @@ alter table payments add constraint payments_method_check
 -- @@
 alter table payments add constraint payments_verified_needs_time
   check (verified_by is null or verified_at is not null);
+-- @@
+-- Ledger shape (Rahul ruling 2026-12-04, line 6): every payment carries a lease and a month. invoice_id is optional.
+alter table payments
+  add column lease_id uuid references leases(id) on delete restrict,
+  add column period_month date check (period_month is null or period_month = date_trunc('month', period_month)::date);
+-- @@
+update payments p set lease_id = i.lease_id, period_month = date_trunc('month', i.period_start::timestamp)::date
+  from invoices i where i.id = p.invoice_id;
+-- @@
+alter table payments alter column invoice_id drop not null;
+-- @@
+alter table payments add constraint payments_has_invoice_or_lease_month
+  check (invoice_id is not null or (lease_id is not null and period_month is not null));
+-- @@
+create index payments_lease_month_idx on payments (lease_id, period_month);
+-- @@
+create or replace function payments_invoice_state_guard() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if new.invoice_id is null then return new; end if;
+  perform 1 from invoices where id = new.invoice_id and state = 'issued' for share;
+  if not found then
+    raise exception 'Payments can only be recorded against an issued invoice' using errcode = 'ZM316';
+  end if;
+  return new;
+end $$;
+-- @@
+create or replace function payments_ledger_fill() returns trigger
+language plpgsql set search_path = public as $$
+declare i invoices; l leases;
+begin
+  if new.invoice_id is not null then
+    select * into i from invoices where id = new.invoice_id;
+    if i.id is null or i.account_id <> new.account_id then
+      raise exception 'The invoice must belong to this account' using errcode = 'ZM388';
+    end if;
+    if (new.lease_id is not null and i.lease_id is not null and new.lease_id <> i.lease_id)
+       or (new.period_month is not null and new.period_month <> date_trunc('month', i.period_start::timestamp)::date) then
+      raise exception 'The payment lease and month must match its invoice' using errcode = 'ZM388';
+    end if;
+    new.lease_id := coalesce(i.lease_id, new.lease_id);
+    new.period_month := date_trunc('month', i.period_start::timestamp)::date;
+  else
+    select * into l from leases where id = new.lease_id;
+    if l.id is null or l.account_id <> new.account_id then
+      raise exception 'The lease must belong to this account' using errcode = 'ZM389';
+    end if;
+    if exists (select 1 from invoices where lease_id = new.lease_id and state = 'issued'
+               and date_trunc('month', period_start::timestamp)::date = new.period_month) then
+      raise exception 'This lease and month has an issued invoice; attach the payment to it' using errcode = 'ZM390';
+    end if;
+  end if;
+  return new;
+end $$;
+-- @@
+create trigger payments_ledger_fill before insert or update of invoice_id, lease_id, period_month on payments
+  for each row execute function payments_ledger_fill();
 -- @@
 create index if not exists payments_invoice_idx on payments (invoice_id);
 -- @@
@@ -62,11 +120,10 @@ with months as (
   from months m
   left join inv i on i.lease_id = m.lease_id and i.pm = m.period_month
 ), pay as (
-  select i.lease_id, date_trunc('month', i.period_start::timestamp)::date as pm, p.amount, p.paid_date, p.verified_at,
-         sum(p.amount) over (partition by i.lease_id, date_trunc('month', i.period_start::timestamp)
-                             order by p.paid_date, p.created_at, p.id) as cum
-  from payments p join invoices i on i.id = p.invoice_id
-  where i.lease_id is not null
+  select p.lease_id, p.period_month as pm, p.amount, p.paid_date, p.verified_at,
+         sum(p.amount) over (partition by p.lease_id, p.period_month order by p.paid_date, p.created_at, p.id) as cum
+  from payments p
+  where p.lease_id is not null and p.period_month is not null
 ), paysum as (
   select lease_id, pm, sum(amount) as paid, count(*) as payment_count,
          coalesce(sum(amount) filter (where verified_at is not null), 0) as verified_amount
@@ -83,24 +140,27 @@ with months as (
   from base b
   left join paysum s on s.lease_id = b.lease_id and s.pm = b.period_month
   left join fullpay f on f.lease_id = b.lease_id and f.period_month = b.period_month
+), st as (
+  select c.*,
+         case when amount_paid >= amount_due and full_on is not null and full_on <= due_on then 'paid_on_time'
+              when amount_paid >= amount_due and full_on is not null and full_on <= grace_end_on then 'paid_in_grace'
+              when amount_paid >= amount_due and amount_due = 0 then 'paid_on_time'
+              when amount_paid >= amount_due then 'paid_late'
+              when current_date > grace_end_on then 'late'
+              when amount_paid > 0 then 'partly_paid'
+              else 'due' end as status
+  from calc c
 )
-select account_id, property_id, unit_id, lease_id, period_month, invoice_id,
-       case when amount_paid >= amount_due and full_on is not null and full_on <= due_on then 'paid_on_time'
-            when amount_paid >= amount_due and full_on is not null and full_on <= grace_end_on then 'paid_in_grace'
-            when amount_paid >= amount_due and amount_due = 0 then 'paid_on_time'
-            when amount_paid >= amount_due then 'paid_late'
-            when current_date > grace_end_on then 'late'
-            when amount_paid > 0 then 'partly_paid'
-            else 'due' end as status,
+select account_id, property_id, unit_id, lease_id, period_month, invoice_id, status,
        amount_due, amount_paid, greatest(amount_due - amount_paid, 0) as balance,
        due_on, grace_end_on,
        case when amount_paid >= amount_due then full_on end as paid_in_full_on,
-       case when amount_paid >= amount_due then greatest(full_on - due_on, 0)
-            when current_date > grace_end_on then greatest(current_date - due_on, 0)
+       case when status = 'late' then greatest(current_date - due_on, 0)
+            when status = 'paid_late' then greatest(full_on - due_on, 0)
             else 0 end as days_late,
        payment_count, verified_amount, invoice_id is not null as has_invoice,
        null::timestamptz as computed_at
-from calc;
+from st;
 -- @@
 comment on view rent_month_status is 'One row per lease and month, computed from leases, lease_billing_terms, issued invoices and payments (ZMRRE-114). Per unit only, RLS of the caller applies; never summed across units or entities here.';
 -- @@

@@ -66,5 +66,11 @@ from (
 where amt is not null
 on conflict (id) do nothing;
 -- @@
+-- Two payments with NO invoice (Dec 2026 has no invoice for n = 19 and 29): n=19 pays in full on time, n=29 pays half.
+insert into payments (id, account_id, lease_id, period_month, amount, paid_date, method, notes)
+select md5('ZMRRE-89 SEED pay-noinv ' || n)::uuid, '2cc7edbb-7e9b-4c94-9782-10f27e7c4bd7'::uuid, md5('ZMRRE-89 SEED lease ' || n)::uuid, date '2026-12-01',
+       case n when 19 then 1000 else 750 end, date '2026-12-01' + (n - 19) / 10, 'zelle', 'ZMRRE-89 SEED'
+from (values (19), (29)) v(n) on conflict (id) do nothing;
+-- @@
 -- Property inserts auto-create a 'Unit 1' per property (trigger); remove them so the seed is exactly 200 units.
 delete from units where property_id in (select id from properties where name like 'ZMRRE-89 SEED %') and unit_code is null and unit_label = 'Unit 1';
