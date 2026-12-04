@@ -74,3 +74,14 @@
  .rl-yrow2{display:flex;justify-content:space-between;font-weight:700}
  .rl-ymg{display:grid;grid-template-columns:repeat(6,1fr);gap:8px 4px;margin-top:10px}.rl-ymg div{text-align:center;font-size:10.5px;color:var(--mut)}.rl-ymg i{margin:2px auto 0}
 }
+
+/* Year view dots are circles, like the legend; due state stays visible */
+.rl-ycell i,.rl-ymg i{width:14px;height:14px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:9px;font-weight:800;line-height:1;color:#fff;box-sizing:border-box;flex:none}
+.rl-ycell i.rl-d-n,.rl-ymg i.rl-d-n{color:#6b7385}
+.rl-stat{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+@media(max-width:700px){
+ .rl-ymg div{display:flex;flex-direction:column;align-items:center}
+ .rent-log .rl-pill{width:auto;min-height:0}
+ .rent-log .rl-stat{align-items:flex-end}
+ .rent-log .rl-table td[data-label="Status"]{display:flex;justify-content:space-between;align-items:flex-start}
+}
