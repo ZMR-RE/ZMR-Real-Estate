@@ -30,7 +30,7 @@ export function RentLogProperty({ model, open, onToggle }: Props) {
                   <td data-label="Rent" className="rl-money">{money(r.rent)}</td>
                   <td data-label="Paid" className="rl-money">{money(r.paid)}</td>
                   <td data-label="Owed" className={r.owed > 0 ? 'rl-money rl-red' : 'rl-money'}>{money(r.owed)}</td>
-                  <td data-label="Status"><span className={`rl-st rl-${r.statusTone}`}>{r.statusText}</span></td>
+                  <td data-label="Status"><span className={`rl-st rl-${r.statusTone}`}>{r.statusText}</span>{r.leaseEnd && <><br /><span className="rl-lease90">⏳ Lease ends {longDate(r.leaseEnd.endDate)} · {r.leaseEnd.days} days · rent {money(r.leaseEnd.rent)}/mo</span></>}</td>
                   <td data-label="Last 6 months"><div className="rl-dots">{r.dots.map((d, i) => <i key={i} className={`rl-d-${d}`} title={DOT_LABEL[d]} role="img" aria-label={DOT_LABEL[d]}>{DOT_SYMBOL[d]}</i>)}</div></td>
                   <td className="rl-chev"><button type="button" aria-expanded={open === r.unit.id} aria-label={`Details for ${r.unit.unit_label}`} onClick={(e) => { e.stopPropagation(); onToggle(r.unit.id) }}>{open === r.unit.id ? '▾' : '▸'}</button></td>
                 </tr>

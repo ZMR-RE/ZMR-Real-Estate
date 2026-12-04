@@ -1,4 +1,4 @@
-import type { Dot, MessageKind, RentLogData, RentMonthModel, RentMonthRow, UnitRowModel } from './rentLogTypes'
+import type { Dot, LeaseEnd, LeaseEndItem, MessageKind, RentLease, RentLogData, RentMonthModel, RentMonthRow, UnitRowModel } from './rentLogTypes'
 
 const n = (v: number | string | null | undefined) => Number(v ?? 0)
 const shortDate = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
@@ -44,7 +44,18 @@ function statusFor(row: RentMonthRow | undefined, leaseActive = false): Pick<Uni
 // v_rent_owed_lines (earlier unpaid months included); nothing here adds money
 // across property entities except the owner overview totals, which the picture
 // labels as overview only.
-export function buildMonthModel(data: RentLogData, month: string): RentMonthModel {
+export const LEASE_WARN_DAYS = 90
+export const isoDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
+// Lease ends within 90 days of today (and has not ended yet); null otherwise.
+export function leaseEndInfo(lease: RentLease | null, today: string): LeaseEnd | null {
+  if (!lease?.end_date) return null
+  const days = Math.round((Date.parse(lease.end_date) - Date.parse(today)) / 86400000)
+  if (days < 0 || days > LEASE_WARN_DAYS) return null
+  return { endDate: lease.end_date, days, rent: n(lease.rent_amount), outreach: lease.renewal_outreach_date }
+}
+
+export function buildMonthModel(data: RentLogData, month: string, today = isoDay()): RentMonthModel {
   const last6 = Array.from({ length: 6 }, (_, i) => addMonths(month, i - 5))
   const properties = data.properties.map((property) => {
     const units = data.units.filter((u) => u.property_id === property.id)
@@ -66,7 +77,7 @@ export function buildMonthModel(data: RentLogData, month: string): RentMonthMode
         ...statusFor(cur, activeIn(lease, month)),
         dots: last6.map((m) => { const r = unitMonths.find((x) => x.period_month === m); return r ? DOT[r.status] : activeIn(lease, m) && m >= month ? 'o' : 'n' }),
         payments: data.payments.filter((p) => p.unit_id === unit.id && p.period_month === month && !p.voided_at),
-        messages, owedLines,
+        messages, owedLines, leaseEnd: leaseEndInfo(lease, today),
       }
     })
     const due = rows.reduce((s, r) => s + r.rent, 0)
@@ -78,11 +89,12 @@ export function buildMonthModel(data: RentLogData, month: string): RentMonthMode
     return { graceEnd, receiptsReady, owedUnitCount: rows.filter((r) => r.owed > 0).length, property, name: property.name || property.address || 'Property', rows, due, paid, owed, allPaid: rows.length > 0 && owed === 0 && rows.every((r) => r.statusTone === 'ok' || r.statusText.startsWith('Paid')) }
   })
   const rows = properties.flatMap((p) => p.rows)
+  const leaseEnds: LeaseEndItem[] = properties.flatMap((p) => p.rows.filter((r) => r.leaseEnd).map((r) => ({ ...(r.leaseEnd as NonNullable<typeof r.leaseEnd>), propertyName: p.name, unitLabel: r.unit.unit_label }))).sort((a, b) => a.days - b.days)
   const counted = data.ontime.reduce((s, o) => s + o.months_counted, 0)
   const onTime = data.ontime.reduce((s, o) => s + o.months_on_time, 0)
   const stamps = data.months.map((m) => m.computed_at).filter((x): x is string => !!x).sort()
   return {
-    properties,
+    properties, leaseEnds,
     computedAt: stamps.length ? stamps[stamps.length - 1] : null,
     graceEnd: data.months.filter((m) => m.period_month === month).map((m) => m.grace_end_on).sort()[0] ?? null,
     dueOn: data.months.filter((m) => m.period_month === month).map((m) => m.due_on).sort()[0] ?? null,

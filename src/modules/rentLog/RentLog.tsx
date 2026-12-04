@@ -1,14 +1,19 @@
 import './rentLog.css'
+import { useState } from 'react'
 import { RentLogProperty } from './RentLogProperty'
+import { RentYear } from './RentYear'
 import { useRentLog } from './useRentLog'
 import { longDate, money } from './rentLogFormat'
-import { DOT_LABEL, DOT_SYMBOL, addMonths, feedStale } from './rentLogLogic'
+import { DOT_LABEL, DOT_SYMBOL, addMonths, feedStale, isoDay } from './rentLogLogic'
 
 const shortMD = (iso: string) => longDate(iso).replace(/, \d{4}$/, '')
 
 export function RentLog() {
+  const [view, setView] = useState<'month' | 'year'>('month')
   const { month, model, loading, error, open, prev, next, toggle } = useRentLog()
   const t = model?.totals
+  const today = isoDay()
+  if (view === 'year') return <RentYear initialYear={Number(month.slice(0, 4))} onMonth={() => setView('month')} />
   return (
     <div className="rent-log">
       <div className="rl-top">
@@ -17,6 +22,7 @@ export function RentLog() {
           <button type="button" className="rl-pill" onClick={prev}>‹ {longDate(addMonths(month, -1), true).split(' ')[0].slice(0, 3)}</button>
           <span className="rl-pill rl-on">{longDate(month, true)}</span>
           <button type="button" className="rl-pill" onClick={next}>{longDate(addMonths(month, 1), true).split(' ')[0].slice(0, 3)} ›</button>
+          <button type="button" className="rl-pill" onClick={() => setView('year')}>Year view</button>
         </div>
       </div>
       {error && <p role="alert">{error}</p>}
@@ -37,6 +43,15 @@ export function RentLog() {
           {t.owed > 0 && (
             <div className="rl-needs"><div><b>Needs you:</b> {model.properties.filter((p) => p.owed > 0).map((p) => `${p.name}: ${money(p.owed)} unpaid${p.graceEnd ? `, grace ends ${shortMD(p.graceEnd)}` : ''}`).join(' · ')}. Next step: open the row, check the bank, then send the notice yourself if rent is still unpaid.
               <div className="rl-note">Nothing on this page sends anything. You send all tenant messages.</div></div></div>
+          )}
+          {model.leaseEnds.length > 0 && (
+            <div className="rl-strip"><div aria-hidden="true">🗓</div><div>
+              <b>{model.leaseEnds.length} lease{model.leaseEnds.length === 1 ? ' ends' : 's end'} within 90 days:</b>
+              {model.leaseEnds.map((l) => (
+                <div key={`${l.propertyName}-${l.unitLabel}`}>{l.propertyName}, {l.unitLabel}, ends {longDate(l.endDate)} ({l.days} days), rent {money(l.rent)}/mo.{l.outreach ? ` Renewal outreach (day after lease end, minus three months) ${l.outreach <= today ? `was ${longDate(l.outreach)}; it is due now.` : `is due ${longDate(l.outreach)}.`}` : ''}</div>
+              ))}
+              <div className="rl-note">Shown only when a lease is within 90 days of ending. Nothing here sends anything.</div>
+            </div></div>
           )}
           {model.properties.map((p) => <RentLogProperty key={p.property.id} model={p} open={open} onToggle={toggle} />)}
           <div className="rl-legend">{(['g', 'y', 'r', 'o', 'n'] as const).map((d) => <span key={d}><i className={`rl-d-${d}`}>{DOT_SYMBOL[d]}</i>{DOT_LABEL[d].toLowerCase()}</span>)}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { addMonths, buildMonthModel, feedStale } from './rentLogLogic'
+import { buildYearModel } from './rentYearLogic'
 import type { RentLogData, RentMonthRow } from './rentLogTypes'
 
 const M = '2026-12-01'
@@ -83,5 +84,26 @@ describe('rent log month model', () => {
   it('month arithmetic crosses year ends', () => {
     expect(addMonths('2026-12-01', 1)).toBe('2027-01-01')
     expect(addMonths('2026-01-01', -2)).toBe('2025-11-01')
+  })
+  it('lease within 90 days shows a strip item and a row chip, others do not', () => {
+    const d4 = { ...data, leases: [{ ...data.leases[0], end_date: '2027-02-12', rent_amount: 2500, renewal_outreach_date: '2026-11-13' }] }
+    const m4 = buildMonthModel(d4, M, '2026-12-03')
+    expect(m4.leaseEnds).toHaveLength(1)
+    expect(m4.leaseEnds[0]).toMatchObject({ propertyName: 'Prop A', unitLabel: 'Unit 1', days: 71, rent: 2500, endDate: '2027-02-12' })
+    expect(m4.properties[0].rows[0].leaseEnd?.days).toBe(71)
+    expect(buildMonthModel(d4, M, '2026-10-01').leaseEnds).toHaveLength(0)
+    expect(buildMonthModel(d4, M, '2027-02-13').leaseEnds).toHaveLength(0)
+    expect(buildMonthModel(data, M, '2026-12-03').leaseEnds).toHaveLength(0)
+  })
+  it('year view: twelve dots, on-time rate, outlined for future leased months', () => {
+    const y = buildYearModel({ properties: data.properties, units: data.units, leases: data.leases, months: data.months }, 2026, '2026-12-03')
+    const u1 = y[0].rows[0]
+    expect(u1.dots).toEqual(['n', 'n', 'n', 'n', 'n', 'n', 'n', 'n', 'n', 'n', 'y', 'g'])
+    expect(u1.rate).toBe(50)
+    expect(u1.labels[11]).toBe('Dec: on time')
+    const y27 = buildYearModel({ properties: data.properties, units: data.units, leases: data.leases, months: [] }, 2027, '2026-12-03')
+    expect(y27[0].rows[0].dots).toEqual(['o', 'o', 'o', 'o', 'o', 'o', 'o', 'o', 'n', 'n', 'n', 'n'])  // lease ends Aug 31 2027
+    expect(y27[0].rows[0].rate).toBeNull()
+    expect(y27[1].rows[0].dots.every((d) => d === 'n')).toBe(true)
   })
 })

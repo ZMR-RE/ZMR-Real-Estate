@@ -34,12 +34,17 @@ export interface RentLogData {
   owedLines: OwedLine[]; ontime: OnTime12[]
 }
 
+export interface LeaseEnd { endDate: string; days: number; rent: number; outreach: string | null }
+export interface LeaseEndItem extends LeaseEnd { propertyName: string; unitLabel: string }
+export interface YearData { properties: RentProperty[]; units: RentUnit[]; leases: RentLease[]; months: RentMonthRow[] }
+export interface YearRow { unit: RentUnit; dots: Dot[]; labels: string[]; rate: number | null }
+export interface YearProperty { property: RentProperty; name: string; rows: YearRow[] }
 export type Dot = 'g' | 'y' | 'r' | 'n' | 'o'
 export interface UnitRowModel {
   unit: RentUnit; tenants: string[]; rent: number; paid: number; owed: number
   statusText: string; statusTone: 'ok' | 'part' | 'late' | 'due'; dots: Dot[]
   payments: RentPayment[]; messages: Record<MessageKind, { state: MessageState; sent_on: string | null }>
-  owedLines: OwedLine[]; lease: RentLease | null
+  owedLines: OwedLine[]; lease: RentLease | null; leaseEnd: LeaseEnd | null
 }
 export interface PropertyModel {
   property: RentProperty; name: string; rows: UnitRowModel[]
@@ -48,6 +53,7 @@ export interface PropertyModel {
 }
 export interface RentMonthModel {
   properties: PropertyModel[]
+  leaseEnds: LeaseEndItem[]
   computedAt: string | null; graceEnd: string | null; dueOn: string | null
   totals: { expected: number; collected: number; owed: number; unitsPaid: number; units: number; owedUnits: number; onTimeRate: number | null; onTimeOf: number; onTimeCounted: number }
 }
