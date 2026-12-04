@@ -182,19 +182,15 @@ create or replace function payments_app_guard() returns trigger
 language plpgsql set search_path = public as $$
 declare acct uuid := case when tg_op = 'DELETE' then old.account_id else new.account_id end;
 begin
-  -- App roles only; service-role scripts (publisher, seed removal) are unaffected.
   if current_user not in ('authenticated', 'anon') then
     return case when tg_op = 'DELETE' then old else new end;
   end if;
-  -- Viewers read only. (Existing release control: managers can still record a payment.)
   if exists (select 1 from account_members m where m.account_id = acct and m.user_id = auth.uid() and m.role = 'viewer') then
     raise exception 'Viewers cannot change payments' using errcode = 'ZM370';
   end if;
-  -- Payments are never hard-deleted from the app (ZMRRE-82 decision); correct with a new payment or a decision item.
   if tg_op = 'DELETE' then
     raise exception 'Payments are never deleted from the app' using errcode = 'ZM383';
   end if;
-  -- Bank-verification evidence and the publisher notice key are owner-only.
   if (tg_op = 'INSERT' and (new.verified_at is not null or new.verified_by is not null or new.statement_ref is not null or new.notice_key is not null))
      or (tg_op = 'UPDATE' and (new.verified_at is distinct from old.verified_at or new.verified_by is distinct from old.verified_by
                                or new.statement_ref is distinct from old.statement_ref or new.notice_key is distinct from old.notice_key)) then
