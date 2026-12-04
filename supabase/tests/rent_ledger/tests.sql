@@ -278,3 +278,18 @@ reset role;
 select t('service role may change a verified row (publisher, repair scripts)', $q$update payments set verified_at = now(), statement_ref = 'ZZ-STMT-V line 1' where notice_key = 'ZZ-VER-1'$q$, 'ok');
 select t('service role amount change on a verified row allowed', $q$update payments set amount = 100 where notice_key = 'ZZ-VER-1'$q$, 'ok');
 select t('clean up the two r5 payments', $q$delete from payments where notice_key in ('ZZ-VER-1', 'ZZ-UNV-1')$q$, 'ok');
+
+-- r6 (Rahul row 282): publisher-opened decisions are answered through Rahul, not from the app.
+reset role;
+insert into rent_needs_decision (account_id, property_id, reason, note) values ('a0000000-0000-0000-0000-00000000000a', 'a1000000-0000-0000-0000-00000000010f', 'overpaid', 'publisher: ZZ test overpaid'), ('a0000000-0000-0000-0000-00000000000a', 'a1000000-0000-0000-0000-00000000010f', 'other', 'owner-opened ZZ');
+set role authenticated;
+set request.jwt.claim.sub = 'aaaaaaaa-0000-0000-0000-00000000000a';
+select t('owner cannot resolve a publisher row from the app (ZM394)', $q$update rent_needs_decision set resolved_at = now(), resolved_note = 'x' where note like 'publisher:%'$q$, 'ZM394');
+select t('owner cannot strip the publisher prefix to dodge the guard', $q$update rent_needs_decision set note = 'plain' where note like 'publisher:%'$q$, 'ZM394');
+select t('owner can still resolve an owner-opened row', $q$update rent_needs_decision set resolved_at = now(), resolved_note = 'ok' where note = 'owner-opened ZZ'$q$, 'ok');
+select a('publisher row is still open', $q$(select count(*) from rent_needs_decision where note like 'publisher:%' and resolved_at is null) = 1$q$);
+set request.jwt.claim.sub = 'cccccccc-0000-0000-0000-00000000000c';
+select t('manager cannot resolve a publisher row (owner-only first)', $q$update rent_needs_decision set resolved_at = now(), resolved_note = 'x' where note like 'publisher:%'$q$, 'ZM370');
+reset role;
+select t('service role (Rahul resolve in the rent cycle) can resolve it', $q$update rent_needs_decision set resolved_at = now(), resolved_note = 'answered via Rahul' where note like 'publisher:%'$q$, 'ok');
+select a('publisher row resolved by the service role', $q$(select count(*) from rent_needs_decision where note like 'publisher:%' and resolved_at is not null) = 1$q$);

@@ -27,6 +27,8 @@
 --       no hard delete from the app (ZM383); verified_at, verified_by, statement_ref and notice_key are owner-only (ZM370).
 --       Managers can still record an ordinary payment: the existing release control in rent_invoicing/owner_only.sql says so, so
 --       making all payment writes owner-only is a decision for Rahul or Janki, not made here. Service-role scripts are unaffected.
+--   Publisher-opened decision rows (note starts 'publisher:') cannot be resolved or re-noted by an app role (ZM394): they are
+--       answered through Rahul's resolve in the rent cycle (service role). Chosen over a UI-only rule so it holds for any client.
 --   Wording: notice-only month reads "Paid, received (not bank-checked)"; after the statement match "bank_verified".
 
 drop view if exists v_rent_property_status;
@@ -275,6 +277,20 @@ create trigger a0_owner_only before insert or update or delete on rent_needs_dec
 -- @@
 create trigger rent_needs_decision_no_delete before delete on rent_needs_decision
   for each row execute function rent_needs_decision_no_delete();
+-- @@
+create or replace function rent_needs_decision_publisher_guard() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if tg_op = 'UPDATE' and current_user in ('authenticated', 'anon') and coalesce(old.note, '') like 'publisher:%'
+     and (new.resolved_at is distinct from old.resolved_at or new.resolved_note is distinct from old.resolved_note
+          or new.note is distinct from old.note) then
+    raise exception 'Publisher items are answered through Rahul (the rent cycle resolve), not from the app' using errcode = 'ZM394';
+  end if;
+  return new;
+end $$;
+-- @@
+create trigger rent_needs_decision_publisher_guard before update on rent_needs_decision
+  for each row execute function rent_needs_decision_publisher_guard();
 -- @@
 comment on table rent_needs_decision is 'Open rent items that need an owner decision, per property. Only counts are read by v_rent_property_status; keep note free of tenant private detail.';
 -- @@

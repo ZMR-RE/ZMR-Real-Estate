@@ -20,6 +20,7 @@ begin
   drop table if exists rent_needs_decision;
   drop function if exists rent_needs_decision_same_account();
   drop function if exists rent_needs_decision_no_delete();
+  drop function if exists rent_needs_decision_publisher_guard();
   create or replace function payments_ledger_fill() returns trigger
 language plpgsql set search_path = public as $$
 declare i invoices; l leases;
