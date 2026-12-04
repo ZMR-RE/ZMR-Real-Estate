@@ -58,6 +58,9 @@ create or replace function payments_ledger_fill() returns trigger
 language plpgsql set search_path = public as $$
 declare i invoices; l leases;
 begin
+  if new.paid_date > current_date then
+    raise exception 'A payment cannot be dated in the future' using errcode = 'ZM392';
+  end if;
   if new.invoice_id is not null then
     select * into i from invoices where id = new.invoice_id;
     if i.id is null or i.account_id <> new.account_id then
@@ -82,7 +85,7 @@ begin
   return new;
 end $$;
 -- @@
-create trigger payments_ledger_fill before insert or update of invoice_id, lease_id, period_month on payments
+create trigger payments_ledger_fill before insert or update of invoice_id, lease_id, period_month, paid_date on payments
   for each row execute function payments_ledger_fill();
 -- @@
 create index if not exists payments_invoice_idx on payments (invoice_id);

@@ -35,7 +35,7 @@ select md5('ZMRRE-89 SEED inv ' || n || m::date::text)::uuid, '2cc7edbb-7e9b-4c9
        md5('ZMRRE-89 SEED lease ' || n)::uuid, 'ZMRRE-89 SEED tenant', m::date, (m + interval '1 month - 1 day')::date,
        800 + (n % 15) * 50, m::date + case when n % 9 = 0 then 2 else 0 end, 'ZMRRE-89 SEED', 'issued',
        'ZMRRE89SEED-' || lpad(n::text, 3, '0') || '-' || to_char(m, 'YYMM'), m::timestamptz
-from generate_series(0, 199) n cross join generate_series(date '2026-06-01', date '2026-12-01', interval '1 month') m
+from generate_series(0, 199) n cross join (select (date '2026-06-01' + k * interval '1 month')::date as m from generate_series(0, 6) k) ms
 where not (n % 10 = 9 and m::date = date '2026-12-01')
 on conflict (id) do nothing;
 -- @@
@@ -43,7 +43,7 @@ alter table invoices enable trigger invoices_guard;
 -- @@
 insert into payments (id, account_id, invoice_id, amount, paid_date, method, notes, proof_drive_url, verified_at)
 select md5('ZMRRE-89 SEED pay ' || n || m::date::text || k)::uuid, '2cc7edbb-7e9b-4c94-9782-10f27e7c4bd7'::uuid, md5('ZMRRE-89 SEED inv ' || n || m::date::text)::uuid,
-       amt, pdate, (array['zelle', 'check', 'ach'])[1 + n % 3], 'ZMRRE-89 SEED',
+       amt, least(pdate, date '2026-12-04'), (array['zelle', 'check', 'ach'])[1 + n % 3], 'ZMRRE-89 SEED',
        case when n % 3 = 0 then 'https://drive.example.invalid/ZMRRE-89-SEED/' || n || '/' || to_char(m, 'YYYY-MM') end,
        case when m <= date '2026-10-01' then (pdate + 2)::timestamptz end
 from (
@@ -55,12 +55,12 @@ from (
          else rent end as amt,
     case when s = 5 then least(due + 3, date '2026-12-04') else due end as pdate
   from (select n, m, n % 10 as s, (800 + (n % 15) * 50)::numeric as rent, m::date + case when n % 9 = 0 then 2 else 0 end as due
-        from generate_series(0, 199) n cross join generate_series(date '2026-06-01', date '2026-12-01', interval '1 month') m
+        from generate_series(0, 199) n cross join (select (date '2026-06-01' + k * interval '1 month')::date as m from generate_series(0, 6) k) ms
         where not (n % 10 = 9 and m::date = date '2026-12-01')) b
   union all
   select n, m::date, 2, 0, rent / 2, due + 2
   from (select n, m, (800 + (n % 15) * 50)::numeric as rent, m::date + case when n % 9 = 0 then 2 else 0 end as due
-        from generate_series(0, 199) n cross join generate_series(date '2026-06-01', date '2026-12-01', interval '1 month') m
+        from generate_series(0, 199) n cross join (select (date '2026-06-01' + k * interval '1 month')::date as m from generate_series(0, 6) k) ms
         where n % 20 = 0) c
 ) q
 where amt is not null
