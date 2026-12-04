@@ -10,7 +10,7 @@
 --    the lease rent and due day (lease_billing_terms.due_day, default 1; grace = leases.grace_days, default 0).
 -- Status rules (deterministic, per lease and month; today = current_date):
 --   paid >= due:  paid_in_full_on <= due_on -> paid_on_time; <= grace_end_on -> paid_in_grace;
---                 later -> late (balance 0; the status list has no "paid late" word, waiting on Janki, level 3)
+--                 later -> paid_late (balance 0; six statuses, Rahul ruling 2026-12-04)
 --   paid <  due:  today > grace_end_on -> late; else paid > 0 -> partly_paid; else due
 -- days_late = days from due_on to the full-payment date (or to today while unpaid), never negative.
 -- Archived leases and leases without rent_amount produce no rows. Window: 24 months back to next month.
@@ -87,7 +87,7 @@ select account_id, property_id, unit_id, lease_id, period_month, invoice_id,
        case when amount_paid >= amount_due and full_on is not null and full_on <= due_on then 'paid_on_time'
             when amount_paid >= amount_due and full_on is not null and full_on <= grace_end_on then 'paid_in_grace'
             when amount_paid >= amount_due and amount_due = 0 then 'paid_on_time'
-            when amount_paid >= amount_due then 'late'
+            when amount_paid >= amount_due then 'paid_late'
             when current_date > grace_end_on then 'late'
             when amount_paid > 0 then 'partly_paid'
             else 'due' end as status,
