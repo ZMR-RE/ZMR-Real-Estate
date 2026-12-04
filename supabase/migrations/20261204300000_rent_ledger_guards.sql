@@ -21,6 +21,7 @@
 --       rent_messages and rent_month_status_legacy are left in place, untouched (they hold Practice data).
 --   Fix to 114: payments.method check is now case-insensitive. The existing Record payment screen writes pick-list words such as
 --       'Check' (the old-client test failed on the lowercase-only check). Other free-text methods are still refused: open question.
+--   F3 also: payments_ledger_fill (ZM392 future-dated payment check, added to 114 with the DB date) now compares with the Chicago date.
 --   Wording: notice-only month reads "Paid, received (not bank-checked)"; after the statement match "bank_verified".
 
 drop view if exists v_rent_property_status;
@@ -112,6 +113,37 @@ select account_id, property_id, unit_id, lease_id, period_month, invoice_id, sta
 from st;
 -- @@
 revoke all on rent_month_status from anon;
+-- @@
+create or replace function payments_ledger_fill() returns trigger
+language plpgsql set search_path = public as $$
+declare i invoices; l leases;
+begin
+  if new.paid_date > (now() at time zone 'America/Chicago')::date then
+    raise exception 'A payment cannot be dated in the future' using errcode = 'ZM392';
+  end if;
+  if new.invoice_id is not null then
+    select * into i from invoices where id = new.invoice_id;
+    if i.id is null or i.account_id <> new.account_id then
+      raise exception 'The invoice must belong to this account' using errcode = 'ZM388';
+    end if;
+    if (new.lease_id is not null and i.lease_id is not null and new.lease_id <> i.lease_id)
+       or (new.period_month is not null and new.period_month <> date_trunc('month', i.period_start::timestamp)::date) then
+      raise exception 'The payment lease and month must match its invoice' using errcode = 'ZM388';
+    end if;
+    new.lease_id := coalesce(i.lease_id, new.lease_id);
+    new.period_month := date_trunc('month', i.period_start::timestamp)::date;
+  else
+    select * into l from leases where id = new.lease_id;
+    if l.id is null or l.account_id <> new.account_id then
+      raise exception 'The lease must belong to this account' using errcode = 'ZM389';
+    end if;
+    if exists (select 1 from invoices where lease_id = new.lease_id and state = 'issued'
+               and date_trunc('month', period_start::timestamp)::date = new.period_month) then
+      raise exception 'This lease and month has an issued invoice; attach the payment to it' using errcode = 'ZM390';
+    end if;
+  end if;
+  return new;
+end $$;
 -- @@
 alter table payments drop constraint payments_method_check;
 -- @@

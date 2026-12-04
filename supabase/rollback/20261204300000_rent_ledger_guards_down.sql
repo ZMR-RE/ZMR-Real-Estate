@@ -3,7 +3,7 @@
 -- Refuses while rent_needs_decision holds rows or payments.statement_ref / notice_key hold data. Restores the 114 view
 -- (current_date version) and the ZMRRE-82 v_rent_* views bound to rent_month_status_legacy.
 -- Afterwards, on the target's own connection: `supabase migration repair --status reverted 20261204300000`.
-do $$
+do $down$
 begin
   if exists (select 1 from rent_needs_decision)
      or exists (select 1 from payments where statement_ref is not null or notice_key is not null) then
@@ -20,6 +20,36 @@ begin
   drop table if exists rent_needs_decision;
   drop function if exists rent_needs_decision_same_account();
   drop function if exists rent_needs_decision_no_delete();
+  create or replace function payments_ledger_fill() returns trigger
+language plpgsql set search_path = public as $$
+declare i invoices; l leases;
+begin
+  if new.paid_date > current_date then
+    raise exception 'A payment cannot be dated in the future' using errcode = 'ZM392';
+  end if;
+  if new.invoice_id is not null then
+    select * into i from invoices where id = new.invoice_id;
+    if i.id is null or i.account_id <> new.account_id then
+      raise exception 'The invoice must belong to this account' using errcode = 'ZM388';
+    end if;
+    if (new.lease_id is not null and i.lease_id is not null and new.lease_id <> i.lease_id)
+       or (new.period_month is not null and new.period_month <> date_trunc('month', i.period_start::timestamp)::date) then
+      raise exception 'The payment lease and month must match its invoice' using errcode = 'ZM388';
+    end if;
+    new.lease_id := coalesce(i.lease_id, new.lease_id);
+    new.period_month := date_trunc('month', i.period_start::timestamp)::date;
+  else
+    select * into l from leases where id = new.lease_id;
+    if l.id is null or l.account_id <> new.account_id then
+      raise exception 'The lease must belong to this account' using errcode = 'ZM389';
+    end if;
+    if exists (select 1 from invoices where lease_id = new.lease_id and state = 'issued'
+               and date_trunc('month', period_start::timestamp)::date = new.period_month) then
+      raise exception 'This lease and month has an issued invoice; attach the payment to it' using errcode = 'ZM390';
+    end if;
+  end if;
+  return new;
+end $$;
   alter table payments drop constraint if exists payments_verified_needs_statement;
   alter table payments drop constraint if exists payments_method_check;
   alter table payments add constraint payments_method_check check (method is null or method in ('zelle', 'check', 'cash', 'ach', 'other'));
@@ -105,4 +135,4 @@ from st;
       and period_month <= date_trunc('month', current_date)::date
       and not (status = 'due' and period_month = date_trunc('month', current_date)::date)
     group by account_id, property_id, unit_id;
-end $$;
+end $down$;
