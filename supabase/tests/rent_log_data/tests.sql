@@ -1,4 +1,4 @@
--- Rent log data (ZMRRE-82) rule checks. DISPOSABLE database only, after
+-- Rent log data (ZMRRE-82) rule checks, trimmed for ZMRRE-114: rent_month_status is now a VIEW (status rules live in tests for the ledger, supabase/tests/rent_ledger). DISPOSABLE database only, after
 -- supabase/tests/rent_invoicing build.sh + setup.sql (provides fixtures and t()/a()).
 -- Run as `authenticated` with a simulated signed-in owner (RLS applies).
 \set QUIET on
@@ -23,13 +23,6 @@ select t('other account unit refused', $q$insert into rent_payments (account_id,
 select t('lease of another unit refused', $q$insert into rent_payments (account_id, property_id, unit_id, lease_id, period_month, amount, received_on) values ('a0000000-0000-0000-0000-00000000000a','a1000000-0000-0000-0000-000000000001','a4000000-0000-0000-0000-000000000002','a5000000-0000-0000-0000-000000000001','2026-12-01',1,'2026-12-01')$q$, 'ZM381');
 select t('void needs a reason', $q$update rent_payments set voided_at = now() where amount = 850$q$, '23514');
 
-select t('status ok', $q$insert into rent_month_status (account_id, property_id, unit_id, lease_id, period_month, status, amount_due, amount_paid, due_on, grace_end_on, paid_in_full_on) values ('a0000000-0000-0000-0000-00000000000a','a1000000-0000-0000-0000-000000000001','a4000000-0000-0000-0000-000000000001','a5000000-0000-0000-0000-000000000001','2026-11-01','paid_on_time',2550,2550,'2026-11-01','2026-11-05','2026-11-01')$q$, 'ok');
-select t('late month stored', $q$insert into rent_month_status (account_id, property_id, unit_id, period_month, status, amount_due, amount_paid, due_on, grace_end_on) values ('a0000000-0000-0000-0000-00000000000a','a1000000-0000-0000-0000-000000000001','a4000000-0000-0000-0000-000000000001','2026-10-01','late',2550,0,'2026-10-01','2026-10-05')$q$, 'ok');
-select t('one status row per unit month', $q$insert into rent_month_status (account_id, property_id, unit_id, period_month, status, amount_due, due_on, grace_end_on) values ('a0000000-0000-0000-0000-00000000000a','a1000000-0000-0000-0000-000000000001','a4000000-0000-0000-0000-000000000001','2026-10-01','due',1,'2026-10-01','2026-10-05')$q$, '23505');
-select t('unknown status word refused', $q$insert into rent_month_status (account_id, property_id, unit_id, period_month, status, amount_due, due_on, grace_end_on) values ('a0000000-0000-0000-0000-00000000000a','a1000000-0000-0000-0000-000000000001','a4000000-0000-0000-0000-000000000001','2026-09-01','paid',1,'2026-09-01','2026-09-05')$q$, '23514');
-select t('paid status needs full amount', $q$insert into rent_month_status (account_id, property_id, unit_id, period_month, status, amount_due, amount_paid, due_on, grace_end_on, paid_in_full_on) values ('a0000000-0000-0000-0000-00000000000a','a1000000-0000-0000-0000-000000000001','a4000000-0000-0000-0000-000000000001','2026-08-01','paid_on_time',100,50,'2026-08-01','2026-08-05','2026-08-01')$q$, '23514');
-select t('partly paid needs a part payment', $q$insert into rent_month_status (account_id, property_id, unit_id, period_month, status, amount_due, amount_paid, due_on, grace_end_on) values ('a0000000-0000-0000-0000-00000000000a','a1000000-0000-0000-0000-000000000001','a4000000-0000-0000-0000-000000000001','2026-07-01','partly_paid',100,0,'2026-07-01','2026-07-05')$q$, '23514');
-select a('owed lines itemize unpaid earlier months', $q$(select count(*) from v_rent_owed_lines where unit_id = 'a4000000-0000-0000-0000-000000000001') = 1 and (select owed from v_rent_owed_lines where unit_id = 'a4000000-0000-0000-0000-000000000001') = 2550$q$);
 
 select t('message sent needs a date', $q$insert into rent_messages (account_id, property_id, unit_id, period_month, kind, state) values ('a0000000-0000-0000-0000-00000000000a','a1000000-0000-0000-0000-000000000001','a4000000-0000-0000-0000-000000000001','2026-12-01','invoice','sent')$q$, '23514');
 select t('message drafted has no sent date', $q$insert into rent_messages (account_id, property_id, unit_id, period_month, kind, state, sent_on) values ('a0000000-0000-0000-0000-00000000000a','a1000000-0000-0000-0000-000000000001','a4000000-0000-0000-0000-000000000001','2026-12-01','invoice','drafted','2026-12-02')$q$, '23514');
@@ -40,12 +33,12 @@ select t('message kind restricted', $q$insert into rent_messages (account_id, pr
 -- RLS: account B owner sees none of account A's rows; a viewer outside the account sees none
 set request.jwt.claim.sub = 'bbbbbbbb-0000-0000-0000-00000000000b';
 select a('other account sees no payments', $q$(select count(*) from rent_payments) = 0$q$);
-select a('other account sees no status rows', $q$(select count(*) from rent_month_status) = 0 and (select count(*) from v_rent_owed_lines) = 0$q$);
+select a('other account sees no status rows (114 view)', $q$(select count(*) from rent_month_status where account_id <> 'b0000000-0000-0000-0000-00000000000b') = 0 and (select count(*) from v_rent_owed_lines where account_id <> 'b0000000-0000-0000-0000-00000000000b') = 0$q$);
 select a('other account sees no messages', $q$(select count(*) from rent_messages) = 0$q$);
 select t('other account cannot write into account A (owner-only fires first)', $q$insert into rent_payments (account_id, property_id, unit_id, period_month, amount, received_on) values ('a0000000-0000-0000-0000-00000000000a','a1000000-0000-0000-0000-000000000001','a4000000-0000-0000-0000-000000000001','2026-12-01',1,'2026-12-01')$q$, 'ZM370');
 reset role;
-select a('every new table has account_id and RLS on', $q$(select count(*) from pg_class c join information_schema.columns k on k.table_name = c.relname and k.column_name = 'account_id' and k.table_schema = 'public' where c.relname in ('rent_payments','rent_month_status','rent_messages') and c.relrowsecurity) = 3$q$);
-select a('no stored cross-entity total columns', $q$(select count(*) from information_schema.columns where table_schema = 'public' and table_name in ('rent_payments','rent_month_status','rent_messages') and column_name ~ '(total|portfolio|all_units)') = 0$q$);
+select a('every new table has account_id and RLS on', $q$(select count(*) from pg_class c join information_schema.columns k on k.table_name = c.relname and k.column_name = 'account_id' and k.table_schema = 'public' where c.relname in ('rent_payments','rent_messages') and c.relrowsecurity) = 2$q$);
+select a('no stored cross-entity total columns', $q$(select count(*) from information_schema.columns where table_schema = 'public' and table_name in ('rent_payments','rent_messages') and column_name ~ '(total|portfolio|all_units)') = 0$q$);
 
 -- Review fixes (Pooja/Anjali FAIL on e7a10f4) ---------------------------------
 reset role;
@@ -68,8 +61,6 @@ select t('invoice of another unit lease refused', $q$insert into rent_payments (
 select t('invoice of wrong month refused', $q$insert into rent_payments (account_id, property_id, unit_id, period_month, amount, received_on, invoice_id) values ('a0000000-0000-0000-0000-00000000000a','a1000000-0000-0000-0000-000000000001','a4000000-0000-0000-0000-000000000001','2026-12-01',1,'2026-12-01','a9000000-0000-0000-0000-000000000001')$q$, 'ZM382');
 select t('null invoice ok', $q$insert into rent_payments (account_id, property_id, unit_id, period_month, amount, received_on) values ('a0000000-0000-0000-0000-00000000000a','a1000000-0000-0000-0000-000000000001','a4000000-0000-0000-0000-000000000001','2026-12-01',2,'2026-12-02')$q$, 'ok');
 select t('owner hard delete of a payment refused', $q$delete from rent_payments where amount = 2$q$, 'ZM383');
-select t('late with full amount refused', $q$insert into rent_month_status (account_id, property_id, unit_id, period_month, status, amount_due, amount_paid, due_on, grace_end_on) values ('a0000000-0000-0000-0000-00000000000a','a1000000-0000-0000-0000-000000000001','a4000000-0000-0000-0000-000000000002','2026-06-01','late',100,100,'2026-06-01','2026-06-05')$q$, '23514');
-select t('due with full amount refused', $q$insert into rent_month_status (account_id, property_id, unit_id, period_month, status, amount_due, amount_paid, due_on, grace_end_on) values ('a0000000-0000-0000-0000-00000000000a','a1000000-0000-0000-0000-000000000001','a4000000-0000-0000-0000-000000000002','2026-06-01','due',100,100,'2026-06-01','2026-06-05')$q$, '23514');
 select t('client created_by ignored', $q$insert into rent_payments (account_id, property_id, unit_id, period_month, amount, received_on, created_by) values ('a0000000-0000-0000-0000-00000000000a','a1000000-0000-0000-0000-000000000001','a4000000-0000-0000-0000-000000000001','2026-12-01',3,'2026-12-02','dddddddd-0000-0000-0000-00000000000d')$q$, 'ok');
 select a('created_by = signed-in owner', $q$(select created_by from rent_payments where amount = 3) = 'aaaaaaaa-0000-0000-0000-00000000000a'$q$);
 
@@ -79,10 +70,8 @@ select a('manager can read payments', $q$(select count(*) from rent_payments) > 
 select t('manager insert refused', $q$insert into rent_payments (account_id, property_id, unit_id, period_month, amount, received_on) values ('a0000000-0000-0000-0000-00000000000a','a1000000-0000-0000-0000-000000000001','a4000000-0000-0000-0000-000000000001','2026-12-01',5,'2026-12-02')$q$, 'ZM370');
 select t('manager update refused', $q$update rent_payments set bank_verified = false where amount = 3$q$, 'ZM370');
 select t('manager delete refused', $q$delete from rent_messages$q$, 'ZM370');
-select t('manager status rewrite refused', $q$update rent_month_status set status = 'late' where true$q$, 'ZM370');
 set request.jwt.claim.sub = 'dddddddd-0000-0000-0000-00000000000d';
 select a('viewer can read status', $q$(select count(*) from rent_month_status) > 0$q$);
 select t('viewer insert refused', $q$insert into rent_messages (account_id, property_id, unit_id, period_month, kind, state, sent_on) values ('a0000000-0000-0000-0000-00000000000a','a1000000-0000-0000-0000-000000000001','a4000000-0000-0000-0000-000000000002','2026-12-01','invoice','sent','2026-12-01')$q$, 'ZM370');
 select t('viewer update refused', $q$update rent_messages set note = 'x'$q$, 'ZM370');
-select t('viewer delete refused', $q$delete from rent_month_status$q$, 'ZM370');
 reset role;
