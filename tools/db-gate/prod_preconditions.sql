@@ -3,7 +3,7 @@
 -- 1. Verified payments with no statement_ref (rows allowed since the check is change-time; the publisher must not rely on them as bank-matched).
 select count(*) as verified_without_statement_ref from payments p where (to_jsonb(p) ->> 'verified_at') is not null and coalesce(length(trim(to_jsonb(p) ->> 'statement_ref')), 0) = 0;  -- columns appear in 0200/0300; 0 before them
 -- 2. Payments whose account differs from their lease or invoice account (must be 0).
-select count(*) as payments_account_mismatch from payments p left join invoices i on i.id = p.invoice_id left join leases l on l.id = coalesce(i.lease_id, nullif(to_jsonb(p) ->> 'lease_id', '')::uuid) where (i.id is not null and i.account_id <> p.account_id) or (l.id is not null and l.account_id <> p.account_id);  -- payments.lease_id appears in 0200
+select count(*) as payments_account_mismatch from payments p left join invoices i on i.id = p.invoice_id left join leases l on l.id = coalesce(nullif(to_jsonb(i) ->> 'lease_id', '')::uuid, nullif(to_jsonb(p) ->> 'lease_id', '')::uuid) where (i.id is not null and i.account_id <> p.account_id) or (l.id is not null and l.account_id <> p.account_id);  -- invoices.lease_id (invoicing release) and payments.lease_id (0200) may not exist yet
 -- 3. Payments with a capitalised or unknown method (the 300 migration widens the check; the down refuses capitalised words).
 select method, count(*) from payments where method is not null group by method order by 2 desc;
 -- 4. (Practice only; the table is new in prod, so skip there.) Existing rent_needs_decision rows (the 300 migration refuses to drop a table that holds rows).
