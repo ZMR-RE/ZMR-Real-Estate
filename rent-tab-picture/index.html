@@ -56,11 +56,11 @@ label{display:flex;flex-direction:column;gap:4px;font-size:var(--text-sm);font-w
 .muted{color:var(--text);font-size:var(--text-sm)}
 /* status badges: shape + text, solid fill tokens */
 .status-badge{display:inline-flex;align-items:center;gap:6px;padding:3px var(--space-2);border-radius:var(--radius-pill);font-size:var(--text-xs);font-weight:600;line-height:1.6;white-space:nowrap}
-.sb-neutral{background:var(--neutral-bg);color:var(--text)}.sb-accent{background:var(--accent-bg);color:var(--accent)}.sb-success{background:var(--success-bg);color:var(--success)}.sb-warning{background:var(--warning-bg);color:var(--text-h)}.sb-danger{background:var(--danger-bg);color:var(--text-h)}
+.sb-neutral{background:var(--neutral-bg);color:var(--text)}.sb-accent{background:var(--accent-bg);color:var(--accent)}.sb-success{background:var(--success-bg);color:var(--text-h)}.sb-warning{background:var(--warning-bg);color:var(--text-h)}.sb-danger{background:var(--danger-bg);color:var(--text-h)}
 .dot{display:inline-block;width:12px;text-align:center;font-size:11px;line-height:1}
 /* toolbar */
 .toolbar{display:flex;flex-wrap:wrap;gap:var(--space-2) var(--space-3);align-items:flex-end;margin:var(--space-4) 0 var(--space-3)}
-.toolbar input[type=search]{min-width:170px;width:190px}
+.toolbar input[type=search]{min-width:150px;width:160px}.toolbar button{white-space:nowrap}.toolbar label select{max-width:150px}
 .table-scroll{overflow:auto;max-height:calc(100svh - 340px);min-height:320px;border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface)}
 table{border-collapse:separate;border-spacing:0;width:100%}
 th,td{text-align:left;padding:10px var(--space-4);border-bottom:1px solid var(--border);font-size:var(--text-md);white-space:nowrap;background:var(--surface)}
@@ -146,6 +146,7 @@ const needsCount=()=>{let n=0;units.forEach(u=>{MONTHS.forEach((mo,m)=>{if(mo<=A
 const $=s=>document.querySelector(s);const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const NAV=['Properties','Quick capture','Action queue','Rent','Financials & tax','Command center','Agents','Portfolio KPIs'];
 function nav(){$('#nav').innerHTML=NAV.map(n=>`<li><a href="#" data-n="${n}" class="${n==='Rent'?'active':''}" ${n==='Rent'?'aria-current="page"':''}><span>${n}</span>${n==='Action queue'?`<span class="nav-count" aria-label="${needsCount()} items need you">${needsCount()}</span>`:''}</a></li>`).join('');
+ document.querySelectorAll('#setl,#so2').forEach(a=>a.onclick=e=>{e.preventDefault();toast((a.id==='setl'?'Settings':'Sign out')+' is not part of this picture')});
  document.querySelectorAll('#nav a').forEach(a=>a.onclick=e=>{e.preventDefault();if(a.dataset.n==='Action queue'){toast('Opens the Action queue (/reconciliation), a different tab');return}if(a.dataset.n==='Rent'){S.openProp=null;render()}else toast(a.dataset.n+' is a different tab, not part of this picture')})}
 function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;d.setAttribute('role','status');$('#toastbox').appendChild(d);setTimeout(()=>d.remove(),2600)}
 function strip(){const v=view();let exp=0,col=0,late=0;v.forEach(({u,r})=>{exp+=u.rent;col+=Math.min(r.paid,u.rent);if(r.status==='late')late++});
