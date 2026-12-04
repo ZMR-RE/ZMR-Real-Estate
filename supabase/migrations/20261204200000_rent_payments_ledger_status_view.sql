@@ -70,6 +70,12 @@ begin
        or (new.period_month is not null and new.period_month <> date_trunc('month', i.period_start::timestamp)::date) then
       raise exception 'The payment lease and month must match its invoice' using errcode = 'ZM388';
     end if;
+    if i.lease_id is null and new.lease_id is not null then
+      select * into l from leases where id = new.lease_id;
+      if l.id is null or l.account_id <> new.account_id or l.property_id <> i.property_id then
+        raise exception 'The lease must be in this account and on the invoice property' using errcode = 'ZM388';
+      end if;
+    end if;
     new.lease_id := coalesce(i.lease_id, new.lease_id);
     new.period_month := date_trunc('month', i.period_start::timestamp)::date;
   else
