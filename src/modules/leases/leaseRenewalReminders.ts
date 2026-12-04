@@ -2,7 +2,7 @@ import { supabase } from '../../shared/supabaseClient'
 
 const RENEWAL_WINDOW_DAYS = 60
 
-interface LeaseForReminder {
+export interface LeaseForReminder {
   id: string
   property_id: string
   unit_id: string
@@ -61,20 +61,30 @@ export async function ensureLeaseRenewalReminders(accountId: string) {
 
   if (toCreate.length === 0) return
 
-  await supabase.from('action_items').insert(
-    toCreate.map((lease) => {
-      const tenantNames = lease.lease_tenants.map((lt) => lt.tenant?.name).filter(Boolean).join(', ')
-      const unitLabel = lease.unit?.unit_label ?? 'unit'
-      return {
-        account_id: accountId,
-        property_id: lease.property_id,
-        unit_id: lease.unit_id,
-        lease_id: lease.id,
-        type: 'Lease renewal',
-        title: `Renew lease — ${unitLabel}${tenantNames ? ` (${tenantNames})` : ''}`,
-        due_date: lease.end_date,
-        source_label: 'Auto-generated: lease renewal',
-      }
-    }),
-  )
+  // One row per insert: a unique-violation (23505) from a concurrent tab or re-mount means the
+  // reminder already exists (partial unique index action_items_auto_lease_renewal_uniq) and is
+  // skipped without losing the other leases' reminders. A batch insert would fail as a whole.
+  for (const lease of toCreate) {
+    const { error } = await supabase.from('action_items').insert(buildRenewalReminder(accountId, lease))
+    if (error && !isDuplicateReminderError(error)) return
+  }
+}
+
+export function isDuplicateReminderError(error: { code?: string } | null): boolean {
+  return error?.code === '23505'
+}
+
+export function buildRenewalReminder(accountId: string, lease: LeaseForReminder) {
+  const tenantNames = lease.lease_tenants.map((lt) => lt.tenant?.name).filter(Boolean).join(', ')
+  const unitLabel = lease.unit?.unit_label ?? 'unit'
+  return {
+    account_id: accountId,
+    property_id: lease.property_id,
+    unit_id: lease.unit_id,
+    lease_id: lease.id,
+    type: 'Lease renewal',
+    title: `Renew lease — ${unitLabel}${tenantNames ? ` (${tenantNames})` : ''}`,
+    due_date: lease.end_date,
+    source_label: 'Auto-generated: lease renewal',
+  }
 }
