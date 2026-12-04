@@ -12,7 +12,8 @@
 --   paid >= due:  paid_in_full_on <= due_on -> paid_on_time; <= grace_end_on -> paid_in_grace;
 --                 later -> paid_late (balance 0; six statuses, Rahul ruling 2026-12-04)
 --   paid <  due:  today > grace_end_on -> late; else paid > 0 -> partly_paid; else due
--- days_late = days from due_on to the full-payment date (or to today while unpaid), never negative.
+-- days_late: paid in full -> full-payment date minus due_on; past grace and unpaid/short -> today minus due_on; inside grace and unpaid -> 0.
+-- computed_at is a null placeholder so the existing Rent page select keeps working until R1 replaces it.
 -- Archived leases and leases without rent_amount produce no rows. Window: 24 months back to next month.
 
 alter table payments
@@ -94,8 +95,13 @@ select account_id, property_id, unit_id, lease_id, period_month, invoice_id,
        amount_due, amount_paid, greatest(amount_due - amount_paid, 0) as balance,
        due_on, grace_end_on,
        case when amount_paid >= amount_due then full_on end as paid_in_full_on,
-       greatest(coalesce(case when amount_paid >= amount_due then full_on end, current_date) - due_on, 0) as days_late,
-       payment_count, verified_amount, invoice_id is not null as has_invoice
+       case when amount_paid >= amount_due then greatest(full_on - due_on, 0)
+            when current_date > grace_end_on then greatest(current_date - due_on, 0)
+            else 0 end as days_late,
+       payment_count, verified_amount, invoice_id is not null as has_invoice,
+       null::timestamptz as computed_at
 from calc;
 -- @@
 comment on view rent_month_status is 'One row per lease and month, computed from leases, lease_billing_terms, issued invoices and payments (ZMRRE-114). Per unit only, RLS of the caller applies; never summed across units or entities here.';
+-- @@
+revoke all on rent_month_status from anon;

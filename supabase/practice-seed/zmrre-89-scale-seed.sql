@@ -31,7 +31,7 @@ from generate_series(0, 199) n on conflict (lease_id) do nothing;
 alter table invoices disable trigger invoices_guard;
 -- @@
 insert into invoices (id, account_id, property_id, lease_id, billed_to, period_start, period_end, amount_due, due_date, notes, state, number, issued_at)
-select md5('ZMRRE-89 SEED inv ' || n || m::text)::uuid, '2cc7edbb-7e9b-4c94-9782-10f27e7c4bd7'::uuid, md5('ZMRRE-89 SEED prop ' || (n / 4 + 1))::uuid,
+select md5('ZMRRE-89 SEED inv ' || n || m::date::text)::uuid, '2cc7edbb-7e9b-4c94-9782-10f27e7c4bd7'::uuid, md5('ZMRRE-89 SEED prop ' || (n / 4 + 1))::uuid,
        md5('ZMRRE-89 SEED lease ' || n)::uuid, 'ZMRRE-89 SEED tenant', m::date, (m + interval '1 month - 1 day')::date,
        800 + (n % 15) * 50, m::date + case when n % 9 = 0 then 2 else 0 end, 'ZMRRE-89 SEED', 'issued',
        'ZMRRE89SEED-' || lpad(n::text, 3, '0') || '-' || to_char(m, 'YYMM'), m::timestamptz
@@ -42,7 +42,7 @@ on conflict (id) do nothing;
 alter table invoices enable trigger invoices_guard;
 -- @@
 insert into payments (id, account_id, invoice_id, amount, paid_date, method, notes, proof_drive_url, verified_at)
-select md5('ZMRRE-89 SEED pay ' || n || m::text || k)::uuid, '2cc7edbb-7e9b-4c94-9782-10f27e7c4bd7'::uuid, md5('ZMRRE-89 SEED inv ' || n || m::text)::uuid,
+select md5('ZMRRE-89 SEED pay ' || n || m::date::text || k)::uuid, '2cc7edbb-7e9b-4c94-9782-10f27e7c4bd7'::uuid, md5('ZMRRE-89 SEED inv ' || n || m::date::text)::uuid,
        amt, pdate, (array['zelle', 'check', 'ach'])[1 + n % 3], 'ZMRRE-89 SEED',
        case when n % 3 = 0 then 'https://drive.example.invalid/ZMRRE-89-SEED/' || n || '/' || to_char(m, 'YYYY-MM') end,
        case when m <= date '2026-10-01' then (pdate + 2)::timestamptz end
