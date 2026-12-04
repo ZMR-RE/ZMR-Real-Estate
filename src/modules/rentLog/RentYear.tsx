@@ -26,7 +26,7 @@ export function RentYear({ initialYear, onMonth }: { initialYear: number; onMont
         <section className="rl-prop" key={p.property.id}>
           <header className="rl-ph"><div><div className="rl-nm">{p.name}</div><div className="rl-ent">{p.rows.length} unit{p.rows.length === 1 ? '' : 's'}</div></div><div className="rl-s rl-sum">{year} · rent payments by month</div></header>
           <div className="rl-ygrid">
-            <div className="rl-yh rl-yu">Unit</div>{MONTH_NAMES.map((m) => <div className="rl-yh" key={m}>{m}</div>)}<div className="rl-yh">On-time</div>
+            <div className="rl-yh rl-yu">Unit</div>{MONTH_NAMES.map((m) => <div className="rl-yh" key={m}>{m}</div>)}<div className="rl-yh" title={`Months paid on time in ${year}`}>On time ({year})</div>
             {p.rows.map((r) => (
               <div className="rl-yrow" key={r.unit.id}>
                 <div className="rl-yu">{r.unit.unit_label}</div>
