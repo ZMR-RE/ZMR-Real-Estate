@@ -1,10 +1,10 @@
 #!/bin/bash
-# usage: rollback_guard.sh <repo> -- after build + setup + rent_ledger/tests.sql on the disposable DB (127.0.0.1:55434).
+# usage: rollback_guard.sh <repo> -- after build + setup + rent_ledger/tests.sql on the disposable DB (127.0.0.1:${ZMR_TEST_PORT:-55434}).
 # The 20261204300000 down must be refused (ZM384) with data, keep every object even when the runner does NOT stop on
 # error, and succeed once empty; it must restore the 114 view (current_date) and the ZMRRE-82 legacy views.
 set -u
 export LC_ALL=${LC_ALL:-en_US.UTF-8}
-P="/opt/homebrew/opt/postgresql@17/bin/psql -h 127.0.0.1 -p 55434 -U postgres -d zmr -X -At -q"
+P="/opt/homebrew/opt/postgresql@17/bin/psql -h 127.0.0.1 -p ${ZMR_TEST_PORT:-55434} -U postgres -d zmr -X -At -q"
 D=$1/supabase/rollback/20261204300000_rent_ledger_guards_down.sql
 OBJ="select count(*) from pg_class where relname in ('rent_needs_decision','v_rent_payments_unmapped','v_rent_month_evidence','v_rent_property_status','v_rent_owed_lines','v_rent_unit_ontime_12mo')"
 ok() { [ "$1" = "$2" ] && echo PASS || echo FAIL; }

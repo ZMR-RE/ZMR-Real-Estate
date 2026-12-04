@@ -1,11 +1,11 @@
 #!/bin/bash
-# usage: rollback_chain.sh <repo> -- after build + setup + rent_ledger/tests.sql on the disposable DB (127.0.0.1:55434).
+# usage: rollback_chain.sh <repo> -- after build + setup + rent_ledger/tests.sql on the disposable DB (127.0.0.1:${ZMR_TEST_PORT:-55434}).
 # Rolls the whole rent log stack back in reverse order: 20261204300000 (ZMRRE-109 port), then 20261204200000 (ZMRRE-114),
 # then 20261203100000 (ZMRRE-82). Each step must be refused with data and succeed when empty; 82's own guard script runs last.
 set -u
 export LC_ALL=${LC_ALL:-en_US.UTF-8}
 D=$(cd "$(dirname "$0")" && pwd)
-P="/opt/homebrew/opt/postgresql@17/bin/psql -h 127.0.0.1 -p 55434 -U postgres -d zmr -X -At -q"
+P="/opt/homebrew/opt/postgresql@17/bin/psql -h 127.0.0.1 -p ${ZMR_TEST_PORT:-55434} -U postgres -d zmr -X -At -q"
 bash $D/rollback_guard.sh "$1" || { echo "CHAIN FAIL at 20261204300000"; exit 1; }
 RF=$( ($P -c "begin" -f "$1/supabase/rollback/20261204200000_rent_payments_ledger_status_view_down.sql" -c "rollback") 2>&1 | grep -c "Rollback refused" )   # 114 refuses while no-invoice payments exist
 $P -c "delete from payments where invoice_id is null"

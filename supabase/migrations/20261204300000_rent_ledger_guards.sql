@@ -7,7 +7,8 @@
 --       the DB date (UTC on Supabase), and every view below uses it too.
 --   F2  payments.statement_ref (bank statement account plus line) and payments.notice_key (the Zelle/Gmail notice key the
 --       publisher upserts on, unique per account). A payment is bank-verified (verified_at set) only with a non-blank
---       statement_ref. The check is NOT VALID: it guards every new write; rows written before it (Practice seed) are untouched.
+--       statement_ref. Enforced by a trigger (not a table check) only when verified_at or statement_ref is set or changed, so
+--       older verified rows without a statement_ref (Practice seed, unknown prod count) can still be updated (for example notice_key).
 --   F1  rent_needs_decision (account_id, RLS, owner-only, same-account, no delete ZM386) with reasons incl. overpaid and
 --       unapproved_sender.
 --   rent_state (v_rent_property_status), per property, first match wins:
@@ -22,6 +23,10 @@
 --   Fix to 114: payments.method check is now case-insensitive. The existing Record payment screen writes pick-list words such as
 --       'Check' (the old-client test failed on the lowercase-only check). Other free-text methods are still refused: open question.
 --   F3 also: payments_ledger_fill (ZM392 future-dated payment check, added to 114 with the DB date) now compares with the Chicago date.
+--   payments app guard (Anjali r4, ZMRRE-82 decisions now that payments replaces rent_payments): viewers cannot write (ZM370);
+--       no hard delete from the app (ZM383); verified_at, verified_by, statement_ref and notice_key are owner-only (ZM370).
+--       Managers can still record an ordinary payment: the existing release control in rent_invoicing/owner_only.sql says so, so
+--       making all payment writes owner-only is a decision for Rahul or Janki, not made here. Service-role scripts are unaffected.
 --   Wording: notice-only month reads "Paid, received (not bank-checked)"; after the statement match "bank_verified".
 
 drop view if exists v_rent_property_status;
@@ -36,7 +41,6 @@ drop view if exists v_rent_unit_ontime_12mo;
 -- @@
 do $$
 begin
-  -- Practice carries the earlier ZMRRE-109 version of this table (empty). Never drop one that holds rows.
   if to_regclass('public.rent_needs_decision') is not null then
     if exists (select 1 from public.rent_needs_decision limit 1) then
       raise exception 'Migration refused: rent_needs_decision already holds rows' using errcode = 'ZM384';
@@ -160,8 +164,47 @@ alter table payments add column statement_ref text, add column notice_key text;
 -- @@
 create unique index payments_notice_key_unique on payments (account_id, notice_key) where notice_key is not null;
 -- @@
-alter table payments add constraint payments_verified_needs_statement
-  check (verified_at is null or (statement_ref is not null and length(trim(statement_ref)) > 0)) not valid;
+create or replace function payments_verified_needs_statement() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if new.verified_at is not null
+     and (tg_op = 'INSERT' or new.verified_at is distinct from old.verified_at or new.statement_ref is distinct from old.statement_ref)
+     and (new.statement_ref is null or length(trim(new.statement_ref)) = 0) then
+    raise exception 'A bank-verified payment needs a statement_ref' using errcode = '23514';
+  end if;
+  return new;
+end $$;
+-- @@
+create trigger payments_verified_needs_statement before insert or update on payments
+  for each row execute function payments_verified_needs_statement();
+-- @@
+create or replace function payments_app_guard() returns trigger
+language plpgsql set search_path = public as $$
+declare acct uuid := case when tg_op = 'DELETE' then old.account_id else new.account_id end;
+begin
+  -- App roles only; service-role scripts (publisher, seed removal) are unaffected.
+  if current_user not in ('authenticated', 'anon') then
+    return case when tg_op = 'DELETE' then old else new end;
+  end if;
+  -- Viewers read only. (Existing release control: managers can still record a payment.)
+  if exists (select 1 from account_members m where m.account_id = acct and m.user_id = auth.uid() and m.role = 'viewer') then
+    raise exception 'Viewers cannot change payments' using errcode = 'ZM370';
+  end if;
+  -- Payments are never hard-deleted from the app (ZMRRE-82 decision); correct with a new payment or a decision item.
+  if tg_op = 'DELETE' then
+    raise exception 'Payments are never deleted from the app' using errcode = 'ZM383';
+  end if;
+  -- Bank-verification evidence and the publisher notice key are owner-only.
+  if (tg_op = 'INSERT' and (new.verified_at is not null or new.verified_by is not null or new.statement_ref is not null or new.notice_key is not null))
+     or (tg_op = 'UPDATE' and (new.verified_at is distinct from old.verified_at or new.verified_by is distinct from old.verified_by
+                               or new.statement_ref is distinct from old.statement_ref or new.notice_key is distinct from old.notice_key)) then
+    perform invoice_require_owner(acct);
+  end if;
+  return new;
+end $$;
+-- @@
+create trigger a0_payments_app_guard before insert or update or delete on payments
+  for each row execute function payments_app_guard();
 -- @@
 comment on column payments.statement_ref is 'Bank statement account plus line the RE Bookkeeper matched (spec 3.12). Required before a payment is bank-verified (verified_at).';
 -- @@

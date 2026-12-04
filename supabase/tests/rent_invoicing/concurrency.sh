@@ -2,7 +2,7 @@
 # Run after run.sh. Two sessions issue invoices of the SAME entity at the same
 # time — one owner-created, one assistant-created. The entity's sequence row
 # lock must serialize them: distinct, consecutive numbers, no error.
-PSQL="/opt/homebrew/opt/postgresql@17/bin/psql -h 127.0.0.1 -p 55434 -U postgres -d zmr -X -q -t -A"
+PSQL="/opt/homebrew/opt/postgresql@17/bin/psql -h 127.0.0.1 -p ${ZMR_TEST_PORT:-55434} -U postgres -d zmr -X -q -t -A"
 pre="set role authenticated; set request.jwt.claim.sub='aaaaaaaa-0000-0000-0000-00000000000a';"
 OWNER=$($PSQL -c "$pre select create_invoice_draft('a5000000-0000-0000-0000-000000000001','2026-11-01');")
 # The assistant's December draft for the same entity (created by the trusted run in tests.sql).

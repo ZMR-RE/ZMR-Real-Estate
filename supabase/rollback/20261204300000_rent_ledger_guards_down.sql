@@ -56,7 +56,10 @@ begin
   end if;
   return new;
 end $$;
-  alter table payments drop constraint if exists payments_verified_needs_statement;
+  drop trigger if exists payments_verified_needs_statement on payments;
+  drop function if exists payments_verified_needs_statement();
+  drop trigger if exists a0_payments_app_guard on payments;
+  drop function if exists payments_app_guard();
   alter table payments drop constraint if exists payments_method_check;
   alter table payments add constraint payments_method_check check (method is null or method in ('zelle', 'check', 'cash', 'ach', 'other'));
   drop index if exists payments_notice_key_unique;

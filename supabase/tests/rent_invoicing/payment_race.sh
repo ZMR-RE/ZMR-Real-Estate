@@ -1,11 +1,11 @@
 #!/bin/bash
-# Run after run.sh (same disposable DB, 127.0.0.1:55434). T3 finding: a payment
+# Run after run.sh (same disposable DB, 127.0.0.1:${ZMR_TEST_PORT:-55434}). T3 finding: a payment
 # on an original invoice and the issue of its revision must never interleave
 # into a payment stranded on a replaced invoice. Two sessions race each way;
 # the invoice row lock (issue) vs share lock (payment guard) must serialize
 # them. Prints PASS/FAIL lines; exits 1 on any failure.
 set -u
-PSQL="/opt/homebrew/opt/postgresql@17/bin/psql -h 127.0.0.1 -p 55434 -U postgres -d zmr -X -q -t -A -v VERBOSITY=verbose"
+PSQL="/opt/homebrew/opt/postgresql@17/bin/psql -h 127.0.0.1 -p ${ZMR_TEST_PORT:-55434} -U postgres -d zmr -X -q -t -A -v VERBOSITY=verbose"
 pre="set role authenticated; set request.jwt.claim.sub='aaaaaaaa-0000-0000-0000-00000000000a';"
 fails=0
 check() { if [ "$2" = "$3" ]; then echo "PASS $1"; else echo "FAIL $1 (expected '$3', got '$2')"; fails=$((fails+1)); fi; }
