@@ -41,11 +41,12 @@ on conflict (id) do nothing;
 -- @@
 alter table invoices enable trigger invoices_guard;
 -- @@
-insert into payments (id, account_id, invoice_id, amount, paid_date, method, notes, proof_drive_url, verified_at)
+insert into payments (id, account_id, invoice_id, amount, paid_date, method, notes, proof_drive_url, verified_at, statement_ref)
 select md5('ZMRRE-89 SEED pay ' || n || m::date::text || k)::uuid, '2cc7edbb-7e9b-4c94-9782-10f27e7c4bd7'::uuid, md5('ZMRRE-89 SEED inv ' || n || m::date::text)::uuid,
        amt, least(pdate, date '2026-12-04'), (array['zelle', 'check', 'ach'])[1 + n % 3], 'ZMRRE-89 SEED',
        case when n % 3 = 0 then 'https://drive.example.invalid/ZMRRE-89-SEED/' || n || '/' || to_char(m, 'YYYY-MM') end,
-       case when m <= date '2026-10-01' then (pdate + 2)::timestamptz end
+       case when m <= date '2026-10-01' then (pdate + 2)::timestamptz end,
+       case when m <= date '2026-10-01' then 'ZMRRE-89 SEED stmt ' || n end
 from (
   select n, m::date as m, 1 as k, s,
     case when s = 0 and n % 20 = 0 then rent / 2
