@@ -38,7 +38,7 @@ export function UtilityRecordsSection({ propertyId, unitId = null }: UtilityReco
       view={
         <>
           {error && <p role="alert">{error}</p>}
-          {loading ? <p>Loading…</p> : <UtilityRecordList records={records} readOnly editingId={null} saving={saving} onStartEditing={() => {}} onSave={() => {}} onCancel={() => {}} />}
+          {loading ? <p>Loading…</p> : <UtilityRecordList records={records} propertyId={propertyId} readOnly editingId={null} saving={saving} onStartEditing={() => {}} onSave={() => {}} onCancel={() => {}} />}
         </>
       }
       edit={(exitEditing) => (
@@ -49,6 +49,7 @@ export function UtilityRecordsSection({ propertyId, unitId = null }: UtilityReco
           ) : (
             <UtilityRecordList
               records={records}
+              propertyId={propertyId}
               editingId={editingId}
               saving={saving}
               onStartEditing={startEditing}

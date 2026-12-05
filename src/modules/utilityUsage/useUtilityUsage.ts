@@ -1,0 +1,56 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useAuth } from '../../shared/auth/AuthContext'
+import { analyzeBills, type LeaseOccupancy } from './utilityUsageLogic'
+import {
+  archiveBill, createBill, getMeterSettings, listBills, listLeaseOccupancy, saveMeterSettings,
+  type BillInput, type MeterSettings, type UtilityBillRow,
+} from './utilityUsageQueries'
+
+export function useUtilityUsage(propertyId: string, utilityRecordId: string) {
+  const { accountId } = useAuth()
+  const [bills, setBills] = useState<UtilityBillRow[]>([])
+  const [leases, setLeases] = useState<LeaseOccupancy[]>([])
+  const [meter, setMeter] = useState<MeterSettings>({ meter_scope: null, occupancy_known_from: null, meter_note: null })
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+
+  const refresh = useCallback(async () => {
+    if (!accountId) return
+    setLoading(true)
+    const [b, m, l] = await Promise.all([
+      listBills(accountId, utilityRecordId),
+      getMeterSettings(utilityRecordId),
+      listLeaseOccupancy(accountId, propertyId),
+    ])
+    setLoading(false)
+    if (b.error || m.error) { setError((b.error ?? m.error)?.message ?? 'Could not load usage'); return }
+    setError(null)
+    setBills(b.data ?? [])
+    if (m.data) setMeter(m.data)
+    setLeases(l)
+  }, [accountId, propertyId, utilityRecordId])
+
+  useEffect(() => { refresh() }, [refresh])
+
+  const analysis = useMemo(
+    () => analyzeBills(bills.map((x) => ({ id: x.id, periodEnd: x.period_end, usage: x.usage, cost: x.cost })), leases, meter.occupancy_known_from),
+    [bills, leases, meter.occupancy_known_from],
+  )
+  const usageUnit = [...bills].reverse().find((b) => b.usage_unit)?.usage_unit ?? ''
+
+  const run = async (fn: () => PromiseLike<{ error: { message: string } | null }>) => {
+    setSaving(true)
+    const { error: e } = await fn()
+    setSaving(false)
+    if (e) { setError(e.message); return false }
+    setError(null)
+    await refresh()
+    return true
+  }
+  const addBill = async (input: BillInput) => !!accountId && run(() => createBill(accountId, propertyId, utilityRecordId, input))
+  const removeBill = (id: string) => run(() => archiveBill(id))
+  const saveMeter = (input: MeterSettings) => run(() => saveMeterSettings(utilityRecordId, input))
+
+  return { bills, analysis, meter, usageUnit, loading, error, saving, addBill, removeBill, saveMeter }
+}

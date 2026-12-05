@@ -1,8 +1,10 @@
 import { UtilityRecordForm } from './UtilityRecordForm'
+import { UtilityUsage } from '../utilityUsage/UtilityUsage'
 import type { UtilityRecord, UtilityRecordInput } from './utilitiesQueries'
 
 interface UtilityRecordListProps {
   records: UtilityRecord[]
+  propertyId: string
   // Box interaction standard: the box's default view state shows plain
   // read-only rows, no per-row Edit.
   readOnly?: boolean
@@ -15,6 +17,7 @@ interface UtilityRecordListProps {
 
 export function UtilityRecordList({
   records,
+  propertyId,
   readOnly = false,
   editingId,
   saving,
@@ -27,6 +30,7 @@ export function UtilityRecordList({
   }
 
   return (
+    <>
     <div className="table-scroll">
       <table>
         <thead>
@@ -78,5 +82,14 @@ export function UtilityRecordList({
         </tbody>
       </table>
     </div>
+    {records.map((record) => (
+      <details key={`usage-${record.id}`} className="usage-record" open={record.responsibility === 'Owner'}>
+        <summary>
+          {record.utility_type} usage and occupancy{record.responsibility === 'Owner' ? ' (owner pays)' : ''}
+        </summary>
+        <UtilityUsage propertyId={propertyId} utilityRecordId={record.id} editing={!readOnly} />
+      </details>
+    ))}
+    </>
   )
 }

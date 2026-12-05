@@ -1,0 +1,82 @@
+import { supabase } from '../../shared/supabaseClient'
+import type { LeaseOccupancy, MeterScope } from './utilityUsageLogic'
+
+export interface UtilityBillRow {
+  id: string
+  utility_record_id: string
+  period_end: string
+  usage: number | null
+  usage_unit: string | null
+  cost: number | null
+  source_document_id: string | null
+}
+
+export interface BillInput {
+  period_end: string
+  usage: number | null
+  usage_unit: string | null
+  cost: number | null
+  source_document_id: string | null
+}
+
+export interface MeterSettings {
+  meter_scope: MeterScope | null
+  occupancy_known_from: string | null
+  meter_note: string | null
+}
+
+const BILL_COLUMNS = 'id, utility_record_id, period_end, usage, usage_unit, cost, source_document_id'
+
+export async function listBills(accountId: string, utilityRecordId: string) {
+  return supabase
+    .from('utility_bills')
+    .select(BILL_COLUMNS)
+    .eq('account_id', accountId)
+    .eq('utility_record_id', utilityRecordId)
+    .eq('archived', false)
+    .order('period_end')
+    .returns<UtilityBillRow[]>()
+}
+
+export async function createBill(accountId: string, propertyId: string, utilityRecordId: string, input: BillInput) {
+  return supabase
+    .from('utility_bills')
+    .insert({ account_id: accountId, property_id: propertyId, utility_record_id: utilityRecordId, ...input })
+    .select(BILL_COLUMNS)
+    .single()
+}
+
+// Soft archive only (CLAUDE.md data safety): a mistaken bill is archived, never hard-deleted.
+export async function archiveBill(id: string) {
+  return supabase.from('utility_bills').update({ archived: true }).eq('id', id)
+}
+
+export async function getMeterSettings(utilityRecordId: string) {
+  return supabase
+    .from('utility_records')
+    .select('meter_scope, occupancy_known_from, meter_note')
+    .eq('id', utilityRecordId)
+    .single<MeterSettings>()
+}
+
+export async function saveMeterSettings(utilityRecordId: string, input: MeterSettings) {
+  return supabase.from('utility_records').update(input).eq('id', utilityRecordId)
+}
+
+interface LeaseRow {
+  unit_id: string
+  start_date: string
+  end_date: string | null
+  occupant_count: number | null
+}
+
+export async function listLeaseOccupancy(accountId: string, propertyId: string): Promise<LeaseOccupancy[]> {
+  const { data } = await supabase
+    .from('leases')
+    .select('unit_id, start_date, end_date, occupant_count')
+    .eq('account_id', accountId)
+    .eq('property_id', propertyId)
+    .eq('archived', false)
+    .returns<LeaseRow[]>()
+  return (data ?? []).map((l) => ({ unitId: l.unit_id, startDate: l.start_date, endDate: l.end_date, occupants: l.occupant_count }))
+}
