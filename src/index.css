@@ -3188,7 +3188,9 @@ button[type='submit'].transaction-form-secondary-submit:hover:not(:disabled) {
 .usage-chart-value { font-size: 12px; line-height: 14px; color: var(--text-h); white-space: nowrap; }
 .usage-chart-col.is-last .usage-chart-value { align-self: flex-end; }
 .usage-chart-label { flex: 0 0 18px; font-size: 11px; line-height: 18px; color: var(--text); white-space: nowrap; width: 100%; text-align: center; overflow: visible; position: relative; }
-.usage-chart-col.is-last .usage-chart-label { position: absolute; right: 0; bottom: 0; width: auto; text-align: right; }
+.usage-chart-col.is-last .usage-chart-label { display: flex; justify-content: flex-end; }
+.usage-chart-col.is-last .usage-chart-label > span { flex: 0 0 auto; white-space: nowrap; }
+#utility-records { scroll-margin-top: calc(var(--sticky-tab-bar-height, 0px) + var(--practice-banner-height, 0px) + 96px); }
 .usage-chart + .usage-meter-note { margin-top: 12px; }
 .usage-section { margin-top: 8px; padding-bottom: 20px; }
 .usage-meter-note { color: var(--text-h); margin: 8px 0; }

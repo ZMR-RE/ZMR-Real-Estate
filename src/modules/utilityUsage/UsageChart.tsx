@@ -37,7 +37,7 @@ export function UsageChart({ rows, unit }: { rows: BillAnalysis[]; unit: string 
               {valued && <span className="usage-chart-value">{r.usage}</span>}
               <div className={`usage-chart-bar${r.kind === 'high' ? ' is-high' : r.kind === 'low' ? ' is-low' : ''}`} style={{ height: `${((r.usage as number) / max) * 80}%` }} />
             </div>
-            <span className="usage-chart-label">{labelled ? monthYear(r.periodEnd) : '\u00a0'}</span>
+            <span className="usage-chart-label"><span>{labelled ? monthYear(r.periodEnd) : '\u00a0'}</span></span>
           </div>
         )
       })}
