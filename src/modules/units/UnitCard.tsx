@@ -12,7 +12,7 @@ import { useLeases } from '../leases/useLeases'
 import { getLeaseStatus } from '../leases/leasesQueries'
 import { formatDateOnly } from '../../shared/dateFormat'
 import { getSecurityDepositForLease } from '../securityDeposits/securityDepositsQueries'
-import { tenantsLabel } from '../propertyKpi/occupancy'
+import { tenantsLabel, unitOccupancyBasis } from '../propertyKpi/occupancy'
 import { UnitOccupancyNote } from './UnitOccupancyNote'
 import { usePickListOptions } from '../../shared/pickLists/usePickListOptions'
 import { UtilityRecordsSection } from '../utilities/UtilityRecordsSection'
@@ -95,6 +95,15 @@ export function UnitCard({
   // lease form for what was chosen.
   const leaseForm = isAdding && tenancyChoice.choice ? leaseFormForChoice(tenancyChoice.choice, tenantOptions) : null
 
+  const activeLeaseRows = leases.filter((l) => !l.archived)
+  const hasAnyLease = activeLeaseRows.length > 0
+  const occupancyBasis = leasesLoading
+    ? 'none'
+    : unitOccupancyBasis(
+        { id: unit.id, status: unit.status },
+        activeLeaseRows.map((l) => ({ unitId: unit.id, startDate: l.start_date, endDate: l.end_date })),
+      )
+
   if (unitFormEditing) {
     return (
       <div className="unit-card">
@@ -125,7 +134,7 @@ export function UnitCard({
       {!isSingleUnit && <h3>{unit.unit_label}</h3>}
       <p>Status: {unit.status || 'Not set'}</p>
       {!unit.archived && (
-        <UnitOccupancyNote status={unit.status} hasCurrentLease={currentLeases.length > 0} listValues={statusListValues} />
+        <UnitOccupancyNote status={unit.status} basis={occupancyBasis} hasAnyLease={hasAnyLease} listValues={statusListValues} />
       )}
 
       {/* Roadmap item 1 — "at a glance, no click required": tenant(s),

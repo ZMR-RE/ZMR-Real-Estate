@@ -7,6 +7,7 @@ import { countOccupancy, type LeaseDates } from './occupancy'
 export interface OccupancySnapshot {
   totalUnits: number
   rentedUnits: number
+  fromStatusUnits: number
   occupancyRate: number | null
   byStatus: Record<string, number>
 }
@@ -38,11 +39,12 @@ export function useOccupancySnapshot(propertyId: string) {
     )
   }, [accountId, propertyId])
 
-  const { byStatus, totalUnits, rentedUnits } = countOccupancy(units, leases)
+  const { byStatus, totalUnits, rentedUnits, fromStatusUnits } = countOccupancy(units, leases)
 
   const snapshot: OccupancySnapshot = {
     totalUnits,
     rentedUnits,
+    fromStatusUnits,
     occupancyRate: totalUnits > 0 ? rentedUnits / totalUnits : null,
     byStatus,
   }

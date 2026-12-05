@@ -22,9 +22,32 @@ export function unitHasCurrentLease(unitId: string, leases: LeaseDates[], today?
   return leases.some((l) => l.unitId === unitId && isLeaseCurrent(l, today))
 }
 
+export type OccupancyBasis = 'lease' | 'status' | 'none'
+
+const OCCUPIED_LABELS = ['occupied', 'rented']
+const NOT_OCCUPIED_LABELS = ['vacant', 'vacant - ready', 'renovating', 'listed', 'off market', 'off-market']
+const norm = (s: string) => s.trim().toLowerCase()
+export const isOccupiedLabel = (status: string) => OCCUPIED_LABELS.includes(norm(status))
+
+// ZMRRE-136 rule. 'lease': has a current lease. 'status': no lease rows at all
+// (current, past or upcoming) and the stored status says occupied/rented, so it
+// is counted from the label until leases are entered. Otherwise 'none' (lease
+// history without a current lease is never occupied; blank status never is).
+export function unitOccupancyBasis(
+  unit: { id: string; status: string },
+  leases: LeaseDates[],
+  today?: string,
+): OccupancyBasis {
+  if (unitHasCurrentLease(unit.id, leases, today)) return 'lease'
+  const hasAnyLease = leases.some((l) => l.unitId === unit.id)
+  if (!hasAnyLease && isOccupiedLabel(unit.status)) return 'status'
+  return 'none'
+}
+
 export interface OccupancyCounts {
   totalUnits: number
-  rentedUnits: number
+  rentedUnits: number // lease-based + status fallback
+  fromStatusUnits: number // of rentedUnits, counted from status (no lease on file)
   byStatus: Record<string, number>
 }
 
@@ -36,32 +59,42 @@ export function countOccupancy(
   const active = units.filter((u) => !u.archived)
   const byStatus: Record<string, number> = {}
   for (const unit of active) byStatus[unit.status] = (byStatus[unit.status] ?? 0) + 1
+  const bases = active.map((u) => unitOccupancyBasis(u, leases, today))
   return {
     totalUnits: active.length,
-    rentedUnits: active.filter((u) => unitHasCurrentLease(u.id, leases, today)).length,
+    rentedUnits: bases.filter((b) => b !== 'none').length,
+    fromStatusUnits: bases.filter((b) => b === 'status').length,
     byStatus,
   }
 }
 
-const OCCUPIED_LABELS = ['occupied', 'rented']
-const NOT_OCCUPIED_LABELS = ['vacant', 'vacant - ready', 'renovating', 'listed', 'off market', 'off-market']
+export interface UnitStatusNote {
+  warning: string | null // real conflict
+  info: string | null // never shown together with a warning
+}
 
-// Warn on a real conflict between the stored label and the lease, or when the
-// label is not in the account's live unit_status pick list (the same source the
-// Unit edit form uses; pass its values, or null/empty while loading or unset,
-// which skips that check). Blank is never a conflict. Case-insensitive.
-export function unitStatusIssue(status: string, hasCurrentLease: boolean, listValues?: string[] | null): string | null {
-  const s = status.trim().toLowerCase()
-  if (hasCurrentLease && NOT_OCCUPIED_LABELS.includes(s)) {
-    return `This unit has a current lease, so it counts as occupied, but its status says "${status}".`
+// Warning only on a real conflict between label and leases. Info (not a
+// warning) when the label is missing from the account's live unit_status list
+// (matched trimmed, case-insensitive) or the unit is counted from status.
+export function unitStatusNote(
+  status: string,
+  basis: OccupancyBasis,
+  hasAnyLease: boolean,
+  listValues?: string[] | null,
+): UnitStatusNote {
+  const s = norm(status)
+  let warning: string | null = null
+  if (basis === 'lease' && NOT_OCCUPIED_LABELS.includes(s)) {
+    warning = `This unit has a current lease, so it counts as occupied, but its status says "${status}".`
+  } else if (basis === 'none' && hasAnyLease && OCCUPIED_LABELS.includes(s)) {
+    warning = `Status says "${status}" but there is no current lease, so this unit does not count as occupied.`
   }
-  if (!hasCurrentLease && OCCUPIED_LABELS.includes(s)) {
-    return `Status says "${status}" but there is no current lease, so this unit does not count as occupied.`
+  if (warning) return { warning, info: null }
+  if (basis === 'status') return { warning: null, info: 'Occupied (no lease on file, counted from status)' }
+  if (s && listValues && listValues.length > 0 && !listValues.some((v) => norm(v) === s)) {
+    return { warning: null, info: `Status "${status}" is not in the unit status list.` }
   }
-  if (s && listValues && listValues.length > 0 && !listValues.some((v) => v.trim().toLowerCase() === s)) {
-    return `Status "${status}" is not in the unit status list.`
-  }
-  return null
+  return { warning: null, info: null }
 }
 
 // Tenant(s) line text. A current lease with no tenant rows never reads as a bare dash.
