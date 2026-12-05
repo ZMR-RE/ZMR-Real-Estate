@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
+import { useOverflowingTables } from './useOverflowingTables'
 
 interface CollapsibleSectionProps {
   title: string
@@ -25,8 +26,10 @@ interface CollapsibleSectionProps {
 // idea as item 6's approved hover-only behavior — no persistent state,
 // no per-box color variation.
 export function CollapsibleSection({ title, defaultOpen = false, children, headerActions }: CollapsibleSectionProps) {
+  const detailsRef = useRef<HTMLDetailsElement>(null)
+  useOverflowingTables(detailsRef)
   return (
-    <details className="collapsible-section" open={defaultOpen}>
+    <details ref={detailsRef} className="collapsible-section" open={defaultOpen}>
       <summary>
         <span className="collapsible-section-title">{title}</span>
         {headerActions && (
