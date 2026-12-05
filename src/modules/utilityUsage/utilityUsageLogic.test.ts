@@ -124,7 +124,7 @@ describe('fixed usage unit per utility', () => {
 
 describe('wording when earlier occupancy is known but different', () => {
   it('keeps "differs" only when an earlier bill had known occupancy', () => {
-    const l = [moveIn('u1', '2020-01-01'), moveIn('u2', '2026-09-01')]
+    const l = [moveIn('u1', '2020-01-01'), moveIn('u2', '2026-05-02')]
     const bills = [['2026-01-01', 5], ['2026-03-01', 5], ['2026-05-01', 5], ['2026-11-19', 20]].map(([d, u], i) => ({ id: `${i}`, periodEnd: d as string, usage: u as number, cost: null }))
     const x = analyzeBills(bills, l, '2000-01-01')
     expect(x[3].reason).toBe('occupancy_change')
