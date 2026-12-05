@@ -198,3 +198,11 @@ export function meterAppliesToUnit(r: { meter_scope: MeterScope | null; shared_u
 export function docDisplayName(d: { label: string | null; category: string | null }): string {
   return d.label?.trim() || d.category?.trim() || 'Untitled document'
 }
+
+// Which document reads a usage panel needs. View mode reads only the documents its own bills point to (none
+// when no bill has one); the property's full document list is read only when Edit opens, for the picker.
+export function docLoadPlan(editing: boolean, bills: { source_document_id: string | null }[]): { mode: 'none' | 'ids' | 'all'; ids: string[] } {
+  if (editing) return { mode: 'all', ids: [] }
+  const ids = [...new Set(bills.map((b) => b.source_document_id).filter((x): x is string => !!x))]
+  return ids.length ? { mode: 'ids', ids } : { mode: 'none', ids: [] }
+}

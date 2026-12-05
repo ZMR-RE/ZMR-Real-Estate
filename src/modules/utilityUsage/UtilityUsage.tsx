@@ -12,7 +12,7 @@ interface Props { propertyId: string; utilityRecordId: string; utilityType: stri
 
 // Usage over time for one utility record, inside the existing Utility records box (roadmap 7.56).
 export function UtilityUsage({ propertyId, utilityRecordId, utilityType, editing }: Props) {
-  const u = useUtilityUsage(propertyId, utilityRecordId)
+  const u = useUtilityUsage(propertyId, utilityRecordId, editing)
   const [adding, setAdding] = useState(false)
   const [showArchived, setShowArchived] = useState(false)
   if (u.loading) return <p>Loading…</p>

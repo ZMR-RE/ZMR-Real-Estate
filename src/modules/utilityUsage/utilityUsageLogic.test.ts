@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { docDisplayName, meterAppliesToUnit, usageUnitFor, analyzeBills, attributionNote, latestFlag, occupancyOver, type LeaseOccupancy } from './utilityUsageLogic'
+import { docDisplayName, docLoadPlan, meterAppliesToUnit, usageUnitFor, analyzeBills, attributionNote, latestFlag, occupancyOver, type LeaseOccupancy } from './utilityUsageLogic'
 
 // Fictional move-in dates; people counts unknown (null) like the real data today.
 const moveIn = (unit: string, d: string): LeaseOccupancy => ({ unitId: unit, startDate: d, endDate: null, occupants: null })
@@ -162,5 +162,17 @@ describe('document display name', () => {
     expect(docDisplayName({ label: 'Nov bill', category: 'Utilities' })).toBe('Nov bill')
     expect(docDisplayName({ label: null, category: 'Utilities' })).toBe('Utilities')
     expect(docDisplayName({ label: '  ', category: '' })).toBe('Untitled document')
+  })
+})
+
+describe('document read plan', () => {
+  it('reads nothing in view mode when no bill has a document', () => {
+    expect(docLoadPlan(false, [{ source_document_id: null }])).toEqual({ mode: 'none', ids: [] })
+  })
+  it('reads only the referenced documents in view mode, each id once', () => {
+    expect(docLoadPlan(false, [{ source_document_id: 'a' }, { source_document_id: 'a' }, { source_document_id: null }])).toEqual({ mode: 'ids', ids: ['a'] })
+  })
+  it('reads the full list only when editing', () => {
+    expect(docLoadPlan(true, [{ source_document_id: 'a' }]).mode).toBe('all')
   })
 })

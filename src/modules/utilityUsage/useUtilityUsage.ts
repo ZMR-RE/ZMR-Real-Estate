@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../../shared/auth/AuthContext'
-import { analyzeBills, type LeaseOccupancy } from './utilityUsageLogic'
+import { analyzeBills, docLoadPlan, type LeaseOccupancy } from './utilityUsageLogic'
 import {
-  archiveBill, createBill, restoreBill, getMeterSettings, listBills, listDocOptions, listLeaseOccupancy, listUnitOptions, saveMeterSettings,
+  archiveBill, createBill, restoreBill, getMeterSettings, listBills, listDocOptions, listDocOptionsByIds, listLeaseOccupancy, listUnitOptions, saveMeterSettings,
   type BillInput, type DocOption, type UnitOption, type MeterSettings, type UtilityBillRow,
 } from './utilityUsageQueries'
 
-export function useUtilityUsage(propertyId: string, utilityRecordId: string) {
+export function useUtilityUsage(propertyId: string, utilityRecordId: string, editing = false) {
   const { accountId } = useAuth()
   const [allBills, setAllBills] = useState<UtilityBillRow[]>([])
   const [leases, setLeases] = useState<LeaseOccupancy[]>([])
@@ -20,25 +20,35 @@ export function useUtilityUsage(propertyId: string, utilityRecordId: string) {
   const refresh = useCallback(async () => {
     if (!accountId) return
     setLoading(true)
-    const [b, m, l, un, dc] = await Promise.all([
+    const [b, m, l, un] = await Promise.all([
       listBills(accountId, utilityRecordId),
       getMeterSettings(utilityRecordId),
       listLeaseOccupancy(accountId, propertyId),
       listUnitOptions(accountId, propertyId),
-      listDocOptions(accountId, propertyId),
     ])
     setLoading(false)
-    const failed = b.error ?? m.error ?? l.error ?? un.error ?? dc.error
+    const failed = b.error ?? m.error ?? l.error ?? un.error
     if (failed) { setError(failed.message || 'Could not load usage'); return }
     setError(null)
     setAllBills(b.data ?? [])
     if (m.data) setMeter(m.data)
     setLeases(l.data)
     setUnits(un.data)
-    setDocs(dc.data)
   }, [accountId, propertyId, utilityRecordId])
 
   useEffect(() => { refresh() }, [refresh])
+
+  // Documents: only what this panel needs (see docLoadPlan); refreshed when Edit opens or the bills change.
+  const docKey = JSON.stringify(docLoadPlan(editing, allBills))
+  useEffect(() => {
+    if (!accountId || loading) return
+    const plan = JSON.parse(docKey) as ReturnType<typeof docLoadPlan>
+    if (plan.mode === 'none') return
+    let live = true
+    const read = plan.mode === 'all' ? listDocOptions(accountId, propertyId) : listDocOptionsByIds(accountId, propertyId, plan.ids)
+    read.then((r) => { if (!live) return; if (r.error) setError(r.error.message); else setDocs(r.data) })
+    return () => { live = false }
+  }, [accountId, propertyId, docKey, loading])
 
   const bills = useMemo(() => allBills.filter((x) => !x.archived), [allBills])
   const archivedBills = useMemo(() => allBills.filter((x) => x.archived), [allBills])

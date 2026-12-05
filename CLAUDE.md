@@ -203,6 +203,10 @@ This file is auto-loaded by Claude Code at the start of every session in this pr
   corner beside Edit. It opens the box into the same edit state as
   Edit (which remains). This exception applies to that box only; it is
   not a default for other boxes.
+- Approved deviation (Rahul, Chief of Staff, December 5, 2026, ZMRRE-128): per-record usage panels inside the
+  Utility records box keep "Show archived bills" and Restore in the panel's own Edit area, not the box's top-right
+  corner. Archive is per bill inside each usage panel, so a box-level control would have to cover several utilities
+  at once. This exception applies to those panels only; it is not a default for other boxes.
 
 ## Empty field visibility
 - In a box's view-only state, a field with no value is omitted

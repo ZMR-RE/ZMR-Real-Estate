@@ -101,6 +101,11 @@ export async function countUnits(accountId: string, propertyId: string) {
 }
 
 export interface DocOption { id: string; label: string | null; category: string; link_url: string | null; storage_path: string | null }
+export async function listDocOptionsByIds(accountId: string, propertyId: string, ids: string[]): Promise<{ data: DocOption[]; error: { message: string } | null }> {
+  const { data, error } = await supabase.from('documents').select('id, label, category, link_url, storage_path').eq('account_id', accountId).eq('property_id', propertyId).in('id', ids).returns<DocOption[]>()
+  return { data: data ?? [], error }
+}
+
 export async function listDocOptions(accountId: string, propertyId: string): Promise<{ data: DocOption[]; error: { message: string } | null }> {
   // listDocuments pages through every row, so a bill's document is never missing because it is old.
   const { data, error } = await listDocuments(accountId, propertyId)
