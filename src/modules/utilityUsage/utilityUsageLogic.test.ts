@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { analyzeBills, attributionNote, occupancyOver, type LeaseOccupancy } from './utilityUsageLogic'
+import { analyzeBills, attributionNote, latestFlag, occupancyOver, type LeaseOccupancy } from './utilityUsageLogic'
 
 // Fictional move-in dates; people counts unknown (null) like the real data today.
 const moveIn = (unit: string, d: string): LeaseOccupancy => ({ unitId: unit, startDate: d, endDate: null, occupants: null })
@@ -41,17 +41,17 @@ describe('analyzeBills', () => {
   })
   it('does not call it an occupancy change when occupancy is the same', () => {
     const l = [moveIn('u1', '2020-01-01')]
-    const x = analyzeBills([{ id: 'a', periodEnd: '2026-01-01', usage: 5, cost: null }, { id: 'b', periodEnd: '2026-03-01', usage: 5, cost: null }, { id: 'c', periodEnd: '2026-05-01', usage: 20, cost: null }], l)
+    const x = analyzeBills([{ id: 'a', periodEnd: '2026-01-01', usage: 5, cost: null }, { id: 'b', periodEnd: '2026-03-01', usage: 5, cost: null }, { id: 'c', periodEnd: '2026-05-01', usage: 20, cost: null }], l, '2000-01-01')
     expect(x[2].reason).not.toBe('occupancy_change')
   })
   it('flags possible leak with 2+ same-occupancy bills and a drop', () => {
     const l = [moveIn('u1', '2020-01-01')]
     const mk = (u: number[]) => u.map((v, i) => ({ id: `${i}`, periodEnd: `2026-0${i + 1}-01`, usage: v, cost: null }))
-    expect(analyzeBills(mk([5, 5, 5, 20]), l)[3]).toMatchObject({ kind: 'high', reason: 'possible_leak_or_excess' })
-    expect(analyzeBills(mk([6, 6, 6, 3]), l)[3]).toMatchObject({ kind: 'low', reason: 'drop' })
+    expect(analyzeBills(mk([5, 5, 5, 20]), l, '2000-01-01')[3]).toMatchObject({ kind: 'high', reason: 'possible_leak_or_excess' })
+    expect(analyzeBills(mk([6, 6, 6, 3]), l, '2000-01-01')[3]).toMatchObject({ kind: 'low', reason: 'drop' })
   })
   it('keeps unknown usage unknown', () => {
-    const x = analyzeBills([{ id: 'x', periodEnd: '2026-01-01', usage: null, cost: 5 }], leases)
+    const x = analyzeBills([{ id: 'x', periodEnd: '2026-01-01', usage: null, cost: 5 }], leases, '2000-01-01')
     expect(x[0].usage).toBeNull(); expect(x[0].flagged).toBe(false)
   })
   it('states shared-meter limits', () => {
@@ -86,5 +86,28 @@ describe('lease boundaries are inclusive', () => {
   it('a one-day gap between leases is partial', () => {
     const o = occupancyOver('2026-08-01', '2026-09-30', [lease('u1', '2026-01-01', '2026-08-30'), lease('u1', '2026-09-01', null)])
     expect(o.partial).toBe(true)
+  })
+})
+
+describe('blank "recorded from" means unknown', () => {
+  it('no date entered: every bill is occupancy unknown, none vacant, none flagged', () => {
+    const x = analyzeBills(series, [], null)
+    expect(x.every((b) => b.occupancy.unknown && !b.flagged && b.reason === 'occupancy_unknown')).toBe(true)
+  })
+  it('period start is the day after the previous bill', () => {
+    // previous bill Jul 21, known from Jul 22: the Sep 22 period starts Jul 22, so it is known
+    expect(occupancyOver('2026-07-21', '2026-09-22', leases, '2026-07-22').unknown).toBe(false)
+    expect(occupancyOver('2026-07-21', '2026-09-22', leases, '2026-07-23').unknown).toBe(true)
+  })
+})
+
+describe('only the newest bill drives the headline flag', () => {
+  it('latestFlag is null when the newest bill is normal', () => {
+    const rows = analyzeBills([...series, { id: 'j', periodEnd: '2027-01-20', usage: 10, cost: null }], leases, '2026-07-21')
+    expect(latestFlag(rows)).toBeNull()
+    expect(rows[7].flagged).toBe(true)
+  })
+  it('latestFlag returns the newest bill when it is flagged', () => {
+    expect(latestFlag(analyzeBills(series, leases, '2026-07-21'))?.billId).toBe('b7')
   })
 })

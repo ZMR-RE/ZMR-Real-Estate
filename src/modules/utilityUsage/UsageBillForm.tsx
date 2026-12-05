@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import { CurrencyAmountInput } from '../../shared/CurrencyAmountInput'
 import type { BillInput, DocOption } from './utilityUsageQueries'
 
@@ -7,6 +7,7 @@ interface Props { docs: DocOption[]; defaultUnit: string; saving: boolean; onSav
 const USAGE_PATTERN = /^\d+(\.\d{1,2})?$/
 
 export function UsageBillForm({ docs, defaultUnit, saving, onSave, onCancel }: Props) {
+  const uid = useId()
   const [date, setDate] = useState('')
   const [usage, setUsage] = useState('')
   const [unit, setUnit] = useState(defaultUnit)
@@ -31,16 +32,16 @@ export function UsageBillForm({ docs, defaultUnit, saving, onSave, onCancel }: P
   return (
     <form className="usage-bill-form" onSubmit={submit}>
       <h4>Add bill</h4>
-      <label htmlFor="ub_date">Bill date<span className="required-marker">*</span></label>
-      <input id="ub_date" type="date" required value={date} onChange={(e) => setDate(e.target.value)} />
-      <label htmlFor="ub_usage">Usage</label>
-      <input id="ub_usage" inputMode="decimal" value={usage} onChange={(e) => setUsage(e.target.value)} />
-      <label htmlFor="ub_unit">Usage unit (e.g. thousand gallons, therms)</label>
-      <input id="ub_unit" value={unit} onChange={(e) => setUnit(e.target.value)} />
-      <label htmlFor="ub_cost">Cost ($)</label>
-      <CurrencyAmountInput id="ub_cost" value={cost} onValueChange={setCost} />
-      <label htmlFor="ub_doc">Bill document (from this property's Documents)</label>
-      <select id="ub_doc" value={docId} onChange={(e) => setDocId(e.target.value)}>
+      <label htmlFor={`ub_date-${uid}`}>Bill date<span className="required-marker">*</span></label>
+      <input id={`ub_date-${uid}`} type="date" required value={date} onChange={(e) => setDate(e.target.value)} />
+      <label htmlFor={`ub_usage-${uid}`}>Usage</label>
+      <input id={`ub_usage-${uid}`} inputMode="decimal" value={usage} onChange={(e) => setUsage(e.target.value)} />
+      <label htmlFor={`ub_unit-${uid}`}>Usage unit (e.g. thousand gallons, therms)</label>
+      <input id={`ub_unit-${uid}`} value={unit} onChange={(e) => setUnit(e.target.value)} />
+      <label htmlFor={`ub_cost-${uid}`}>Cost ($)</label>
+      <CurrencyAmountInput id={`ub_cost-${uid}`} value={cost} onValueChange={setCost} />
+      <label htmlFor={`ub_doc-${uid}`}>Bill document (from this property's Documents)</label>
+      <select id={`ub_doc-${uid}`} value={docId} onChange={(e) => setDocId(e.target.value)}>
         <option value="">None</option>
         {docs.map((d) => <option key={d.id} value={d.id}>{d.label ?? d.category}</option>)}
       </select>

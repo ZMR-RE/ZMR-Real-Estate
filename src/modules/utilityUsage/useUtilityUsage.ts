@@ -28,11 +28,12 @@ export function useUtilityUsage(propertyId: string, utilityRecordId: string) {
       listDocOptions(accountId, propertyId),
     ])
     setLoading(false)
-    if (b.error || m.error) { setError((b.error ?? m.error)?.message ?? 'Could not load usage'); return }
+    const failed = b.error ?? m.error ?? l.error
+    if (failed) { setError(failed.message || 'Could not load usage'); return }
     setError(null)
     setBills(b.data ?? [])
     if (m.data) setMeter(m.data)
-    setLeases(l)
+    setLeases(l.data)
     setUnits(un)
     setDocs(dc)
   }, [accountId, propertyId, utilityRecordId])

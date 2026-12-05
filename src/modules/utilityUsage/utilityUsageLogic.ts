@@ -64,8 +64,9 @@ const addDay = (iso: string) => new Date(Date.parse(iso) + DAY).toISOString().sl
 // Lease dates are inclusive on both ends (an end date is the last day lived in). null start = first
 // bill, a point-in-time check on the end date. knownFrom = first date occupancy was recorded; a period
 // starting before it is unknown (null in, null out), never 0 units.
-export function occupancyOver(start: string | null, end: string, leases: LeaseOccupancy[], knownFrom: string | null = null): Occupancy {
-  if (knownFrom !== null && (start ?? end) < knownFrom) {
+export function occupancyOver(start: string | null, end: string, leases: LeaseOccupancy[], knownFrom: string | null | undefined = undefined): Occupancy {
+  // undefined = skip the check (direct calls); null = occupancy never recorded = unknown, never vacant.
+  if (knownFrom !== undefined && (knownFrom === null || (start === null ? end : addDay(start)) < knownFrom)) {
     return { fullUnits: 0, partialUnits: 0, people: null, partial: false, unknown: true }
   }
   const first = start === null ? end : addDay(start)
@@ -91,7 +92,7 @@ export function occupancyOver(start: string | null, end: string, leases: LeaseOc
   return { fullUnits: full.length, partialUnits, people: full.length ? people : null, partial: partialUnits > 0, unknown: false }
 }
 
-export function analyzeBills(bills: UtilityBill[], leases: LeaseOccupancy[], knownFrom: string | null = null): BillAnalysis[] {
+export function analyzeBills(bills: UtilityBill[], leases: LeaseOccupancy[], knownFrom: string | null): BillAnalysis[] {
   const sorted = [...bills].sort((a, b) => a.periodEnd.localeCompare(b.periodEnd))
   const out: BillAnalysis[] = []
   sorted.forEach((bill, i) => {
@@ -154,4 +155,10 @@ export function attributionNote(scope: MeterScope, sharedUnits: string[] = []): 
   if (scope === 'building') return 'One meter for the whole building: usage cannot be pinned on one tenant.'
   if (scope === 'shared') return `Shared meter (${sharedUnits.join(' + ') || 'units not recorded'}): usage cannot be pinned on one tenant.`
   return 'Single-unit meter: usage reflects that unit only.'
+}
+
+// The headline flag shows only when the newest bill is flagged; older flags stay marked on their rows.
+export function latestFlag(rows: BillAnalysis[]): BillAnalysis | null {
+  const last = rows[rows.length - 1]
+  return last && last.flagged ? last : null
 }

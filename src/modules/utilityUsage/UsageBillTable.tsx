@@ -1,4 +1,5 @@
-import { attributionNote, type BillAnalysis, type MeterScope } from './utilityUsageLogic'
+import { formatDateOnly } from '../../shared/dateFormat'
+import { attributionNote, latestFlag, type BillAnalysis, type MeterScope } from './utilityUsageLogic'
 import { monthYear } from './UsageChart'
 
 const usd = (n: number | null) => (n === null ? 'Not confirmed' : n < 0 ? `-$${Math.abs(n).toFixed(2)}` : `$${n.toFixed(2)}`)
@@ -13,7 +14,7 @@ function occupancyText(r: BillAnalysis) {
 interface Props { rows: BillAnalysis[]; unit: string; scope: MeterScope | null; sharedUnits: string[]; editing: boolean; onArchive: (id: string) => void }
 
 export function UsageBillTable({ rows, unit, scope, sharedUnits, editing, onArchive }: Props) {
-  const flagged = [...rows].reverse().find((r) => r.flagged)
+  const flagged = latestFlag(rows)
   return (
     <>
       {scope && <p className="usage-meter-note">{attributionNote(scope, sharedUnits)}</p>}
@@ -32,13 +33,13 @@ export function UsageBillTable({ rows, unit, scope, sharedUnits, editing, onArch
           <tbody>
             {rows.map((r) => (
               <tr key={r.billId} className={r.flagged ? 'usage-row-flag' : undefined}>
-                <td data-label="Bill date">{r.periodEnd}</td>
+                <td data-label="Bill date">{formatDateOnly(r.periodEnd)}</td>
                 <td data-label="Usage">{num(r.usage)}</td>
                 <td data-label="Cost">{usd(r.cost)}</td>
                 <td data-label="Occupied">{occupancyText(r)}</td>
                 <td data-label="Per unit">{num(r.usagePerOccupiedUnit)}</td>
                 <td data-label="Per person">{num(r.usagePerPerson)}</td>
-                {editing && <td><button type="button" onClick={() => onArchive(r.billId)}>Archive</button></td>}
+                {editing && <td><button type="button" onClick={() => { if (window.confirm('Archive this bill? It leaves the chart and the comparison.')) onArchive(r.billId) }}>Archive</button></td>}
               </tr>
             ))}
           </tbody>

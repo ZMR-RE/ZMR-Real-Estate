@@ -71,15 +71,17 @@ interface LeaseRow {
   occupant_count: number | null
 }
 
-export async function listLeaseOccupancy(accountId: string, propertyId: string): Promise<LeaseOccupancy[]> {
-  const { data } = await supabase
+export async function listLeaseOccupancy(accountId: string, propertyId: string): Promise<{ data: LeaseOccupancy[]; error: { message: string } | null }> {
+  const { data, error } = await supabase
     .from('leases')
     .select('unit_id, start_date, end_date, occupant_count')
     .eq('account_id', accountId)
     .eq('property_id', propertyId)
     .eq('archived', false)
     .returns<LeaseRow[]>()
-  return (data ?? []).map((l) => ({ unitId: l.unit_id, startDate: l.start_date, endDate: l.end_date, occupants: l.occupant_count }))
+  if (error) return { data: [], error }
+  const rows = (data ?? []).map((l) => ({ unitId: l.unit_id, startDate: l.start_date, endDate: l.end_date, occupants: l.occupant_count }))
+  return { data: rows, error: null }
 }
 
 export interface UnitOption { id: string; unit_label: string }

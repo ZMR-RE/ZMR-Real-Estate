@@ -3200,3 +3200,5 @@ button[type='submit'].transaction-form-secondary-submit:hover:not(:disabled) {
   .usage-table td { display: flex; justify-content: space-between; gap: 12px; }
   .usage-table td::before { content: attr(data-label); color: var(--text); font-size: 12px; }
 }
+.usage-hint { font-size: 12px; color: var(--text); margin: 4px 0; }
+.usage-meter-form { display: grid; gap: 8px; margin: 12px 0; border: 1px solid var(--border); border-radius: 6px; padding: 12px; }
