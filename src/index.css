@@ -2223,6 +2223,13 @@ form > .property-field-group:first-of-type {
   gap: var(--space-5);
 }
 
+/* ZMRRE-141: a section holding a wide table (Organization types: Edit, Archive and View properties in the last
+   column) spans the full grid row instead of a half-width column, so its row actions are not cut off. Same idea as
+   Expand-to-full-width in CLAUDE.md. Other sections in the grid keep their columns. */
+.settings-tab-grid > .settings-tab-wide {
+  grid-column: 1 / -1;
+}
+
 /* ============================================================
    Transaction documents (roadmap 9.6)
    ============================================================ */
@@ -3229,12 +3236,16 @@ button[type='submit'].transaction-form-secondary-submit:hover:not(:disabled) {
    histories keep a sticky header. */
 .usage-table { overflow: auto; max-height: 420px; }
 .usage-table table { display: table; min-width: 780px; margin-top: 0; }
+/* ZMRRE-141: the shared `.table-scroll.is-overflowing table { min-width: 100% }` rule (ZMRRE-137) out-ranks the
+   line above, so the 780px floor vanished while marked and the mark could flip on and off near 780px. Same
+   specificity, later in the file: the floor stays 780px whether or not the table is marked. */
+.table-scroll.is-overflowing.usage-table table { min-width: 780px; }
 .usage-table th { position: sticky; top: 0; background: var(--surface); z-index: 1; }
 /* Must out-rank .app-main:has(.tab-bar) thead th, whose page-level offset otherwise lands inside this box. */
 .app-main .usage-table thead th,
 .app-main:has(.tab-bar) .usage-table thead th { top: 0; }
 @media (max-width: 600px) {
-  .usage-table table { min-width: 0; }
+  .usage-table table, .table-scroll.is-overflowing.usage-table table { min-width: 0; }
   .usage-table th { position: static; }
   .usage-table thead { display: none; }
   .usage-table table, .usage-table tbody, .usage-table tr, .usage-table td { display: block; width: 100%; }

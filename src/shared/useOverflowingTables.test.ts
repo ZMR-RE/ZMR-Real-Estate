@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { markOverflowingTables, observeOverflowingTables, OVERFLOW_TOLERANCE_PX } from './useOverflowingTables'
 
@@ -19,12 +20,21 @@ function fakeWrapper(scrollWidth: number, clientWidth: number) {
 }
 
 function fakeBox(wrappers: ReturnType<typeof fakeWrapper>[]) {
-  const listeners = new Map<string, () => void>()
+  const listeners = new Map<string, { fn: () => void; capture: boolean }>()
+  const captureOf = (options?: boolean | { capture?: boolean }) => (typeof options === 'object' ? !!options.capture : !!options)
   return {
     querySelectorAll: (selector: string) => (selector === '.table-scroll' ? wrappers : []),
-    addEventListener: (type: string, fn: () => void) => listeners.set(type, fn),
+    addEventListener: (type: string, fn: () => void, options?: boolean | { capture?: boolean }) =>
+      listeners.set(type, { fn, capture: captureOf(options) }),
     removeEventListener: (type: string) => listeners.delete(type),
     listeners,
+    // Models the browser's event path for an event fired on a descendant of the box
+    // (a nested <details>): `toggle` does not bubble, so only a capture-phase listener
+    // on the box is reached. Listeners registered without capture are skipped.
+    dispatchFromDescendant: (type: string, bubbles: boolean) => {
+      const entry = listeners.get(type)
+      if (entry && (entry.capture || bubbles)) entry.fn()
+    },
   }
 }
 
@@ -135,10 +145,52 @@ describe('observeOverflowingTables', () => {
     const box = fakeBox([wrapper])
     const stop = observeOverflowingTables(box as never)
     wrapper.scrollWidth = 900
-    box.listeners.get('toggle')?.()
+    box.listeners.get('toggle')?.fn()
     expect(wrapper.has('is-overflowing')).toBe(true)
     stop()
     expect(box.listeners.has('toggle')).toBe(false)
     expect(disconnects).toEqual({ mutation: 1, resize: 1 })
+  })
+})
+
+describe('nested <details> toggle (ZMRRE-141)', () => {
+  beforeEach(() => {
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
+    vi.stubGlobal('MutationObserver', class { observe() {} disconnect() {} })
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('registers the toggle listener in the capture phase', () => {
+    const box = fakeBox([fakeWrapper(600, 600)])
+    const stop = observeOverflowingTables(box as never)
+    expect(box.listeners.get('toggle')?.capture).toBe(true)
+    stop()
+  })
+
+  it('re-checks when a non-bubbling toggle fires on a <details> inside the box', () => {
+    const wrapper = fakeWrapper(600, 600)
+    const box = fakeBox([wrapper])
+    const stop = observeOverflowingTables(box as never)
+    wrapper.scrollWidth = 900
+    box.dispatchFromDescendant('toggle', false)
+    expect(wrapper.has('is-overflowing')).toBe(true)
+    stop()
+  })
+})
+
+describe('bill table width floor (ZMRRE-141)', () => {
+  const css = readFileSync(new URL('../index.css', import.meta.url), 'utf8')
+
+  it('keeps the 780px floor while a usage table is marked is-overflowing', () => {
+    // The shared marked-table rule sets min-width: 100%. Without this override it out-ranks
+    // `.usage-table table { min-width: 780px }`, the floor disappears while marked, the
+    // table can fit, the mark clears, the floor returns, and the mark flips on and off.
+    expect(css).toMatch(/\.table-scroll\.is-overflowing\.usage-table table\s*\{\s*min-width:\s*780px;\s*\}/)
+    const shared = css.indexOf('.table-scroll.is-overflowing table')
+    const override = css.indexOf('.table-scroll.is-overflowing.usage-table table { min-width: 780px')
+    expect(shared).toBeGreaterThan(-1)
+    expect(override).toBeGreaterThan(shared)
   })
 })

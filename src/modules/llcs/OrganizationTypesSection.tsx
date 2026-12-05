@@ -18,7 +18,7 @@ export function OrganizationTypesSection() {
     useOrganizationTypes(accountId)
 
   return (
-    <section>
+    <section className="settings-tab-wide">
       <h2>Organization types</h2>
       <p>The LLCs (or individual ownership) properties are held under — edit, archive, or see what's assigned to each.</p>
 

@@ -47,11 +47,12 @@ export function observeOverflowingTables(box: HTMLElement) {
     attributeFilter: ['class'],
     characterData: true,
   })
-  box.addEventListener('toggle', update)
+  // `toggle` does not bubble, so a <details> inside the box only reaches this listener in the capture phase.
+  box.addEventListener('toggle', update, { capture: true })
   return () => {
     resizeObserver.disconnect()
     mutationObserver.disconnect()
-    box.removeEventListener('toggle', update)
+    box.removeEventListener('toggle', update, { capture: true })
   }
 }
 
