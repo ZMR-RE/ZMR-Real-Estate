@@ -4,7 +4,7 @@ import { occupancyOver } from '../utilityUsage/utilityUsageLogic'
 
 const TODAY = '2026-12-05'
 const u = (id: string, status: string, archived = false) => ({ id, status, archived })
-const lease = (unitId: string, startDate: string, endDate: string | null) => ({ unitId, startDate, endDate })
+const lease = (unitId: string, startDate: string, endDate: string | null) => ({ unitId, startDate, endDate, occupants: null })
 
 describe('occupancy single source (ZMRRE-136)', () => {
   const units = [u('a', 'occupied'), u('b', 'Rented'), u('c', 'Vacant - Ready'), u('d', 'Rented', true), u('e', 'Listed')]
