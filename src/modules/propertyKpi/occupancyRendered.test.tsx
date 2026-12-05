@@ -53,3 +53,26 @@ describe('rendered occupancy agreement (ZMRRE-136)', () => {
     expect(cards[4]).not.toContain('role="status"')
   })
 })
+
+import { occupancyRateText, storedStatusLabel } from './OccupancySnapshotCard'
+import { readFileSync } from 'node:fs'
+
+describe('ZMRRE-136 findings 13-15', () => {
+  it('15: blank stored status reads Not set; rate line has no nested brackets', () => {
+    expect(storedStatusLabel('')).toBe('Not set')
+    expect(storedStatusLabel('Rented')).toBe('Rented')
+    expect(occupancyRateText({ rentedUnits: 3, totalUnits: 3, fromStatusUnits: 0 })).toBe('3 of 3 units occupied, all with a current lease')
+    const mixed = occupancyRateText({ rentedUnits: 4, totalUnits: 5, fromStatusUnits: 1 })
+    expect(mixed).toContain('3 with a current lease and 1 counted from status')
+    expect(mixed).not.toMatch(/[()]/)
+    const kpi = renderToStaticMarkup(
+      <OccupancySnapshotCard loading={false} error={null} snapshot={{ totalUnits: 1, rentedUnits: 0, fromStatusUnits: 0, occupancyRate: 0, byStatus: { '': 1 } }} />,
+    )
+    expect(kpi).toContain('Stored status: Not set')
+  })
+  it('13 and 14: unit card keeps the Archived badge and renders no note while leases load', () => {
+    const src = readFileSync(new URL('../units/UnitCard.tsx', import.meta.url), 'utf8')
+    expect(src).toMatch(/unit\.archived && <span className="status-badge status-badge-neutral">Archived<\/span>/)
+    expect(src).toMatch(/!unit\.archived && !leasesLoading && \(\s*<UnitOccupancyNote/)
+  })
+})

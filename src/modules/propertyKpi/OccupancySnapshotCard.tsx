@@ -6,6 +6,16 @@ interface OccupancySnapshotCardProps {
   snapshot: OccupancySnapshot
 }
 
+// "3 of 3 units occupied, all with a current lease"; fallback units are named.
+export function occupancyRateText(s: { rentedUnits: number; totalUnits: number; fromStatusUnits: number }): string {
+  const base = `${s.rentedUnits} of ${s.totalUnits} units occupied`
+  if (s.rentedUnits === 0) return base
+  if (s.fromStatusUnits === 0) return `${base}, ${s.rentedUnits === s.totalUnits ? 'all' : 'all occupied'} with a current lease`
+  return `${base}, ${s.rentedUnits - s.fromStatusUnits} with a current lease and ${s.fromStatusUnits} counted from status because no lease is on file`
+}
+
+export const storedStatusLabel = (status: string) => (status.trim() === '' ? 'Not set' : status)
+
 const percentFormatter = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 0 })
 
 export function OccupancySnapshotCard({ loading, error, snapshot }: OccupancySnapshotCardProps) {
@@ -25,14 +35,12 @@ export function OccupancySnapshotCard({ loading, error, snapshot }: OccupancySna
     <dl>
       <dt>Occupancy rate</dt>
       <dd>
-        {snapshot.occupancyRate !== null ? percentFormatter.format(snapshot.occupancyRate) : '—'} (
-        {snapshot.rentedUnits} of {snapshot.totalUnits} units occupied
-        {snapshot.fromStatusUnits > 0 ? `; ${snapshot.fromStatusUnits} counted from status because no lease is on file` : ' (current lease)'})
+        {snapshot.occupancyRate !== null ? percentFormatter.format(snapshot.occupancyRate) : '—'}, {occupancyRateText(snapshot)}
       </dd>
 
       {Object.entries(snapshot.byStatus).map(([status, count]) => (
         <div key={status}>
-          <dt>Stored status: {status}</dt>
+          <dt>Stored status: {storedStatusLabel(status)}</dt>
           <dd>{count}</dd>
         </div>
       ))}

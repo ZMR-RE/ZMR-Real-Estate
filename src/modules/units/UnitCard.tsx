@@ -133,7 +133,8 @@ export function UnitCard({
     <div className={`unit-card${unit.archived ? ' row-voided' : ''}`}>
       {!isSingleUnit && <h3>{unit.unit_label}</h3>}
       <p>Status: {unit.status || 'Not set'}</p>
-      {!unit.archived && (
+      {unit.archived && <span className="status-badge status-badge-neutral">Archived</span>}
+      {!unit.archived && !leasesLoading && (
         <UnitOccupancyNote status={unit.status} basis={occupancyBasis} hasAnyLease={hasAnyLease} listValues={statusListValues} />
       )}
 
