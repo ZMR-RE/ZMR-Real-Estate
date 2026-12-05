@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../shared/auth/AuthContext'
 import { listUnits, type Unit } from '../units/unitsQueries'
-import { countOccupancy } from './occupancy'
+import { listLeaseOccupancy } from '../utilityUsage/utilityUsageQueries'
+import { countOccupancy, type LeaseDates } from './occupancy'
 
 export interface OccupancySnapshot {
   totalUnits: number
@@ -16,24 +17,28 @@ export interface OccupancySnapshot {
 export function useOccupancySnapshot(propertyId: string) {
   const { accountId } = useAuth()
   const [units, setUnits] = useState<Unit[]>([])
+  const [leases, setLeases] = useState<LeaseDates[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     if (!accountId) return
     setLoading(true)
-    listUnits(accountId, propertyId).then(({ data, error: fetchError }) => {
-      setLoading(false)
-      if (fetchError) {
-        setError(fetchError.message)
-        return
-      }
-      setError(null)
-      setUnits((data ?? []).filter((u) => !u.archived))
-    })
+    Promise.all([listUnits(accountId, propertyId), listLeaseOccupancy(accountId, propertyId)]).then(
+      ([{ data, error: fetchError }, { data: leaseRows, error: leaseError }]) => {
+        setLoading(false)
+        if (fetchError || leaseError) {
+          setError((fetchError ?? leaseError)?.message ?? 'Could not load occupancy')
+          return
+        }
+        setError(null)
+        setUnits((data ?? []).filter((u) => !u.archived))
+        setLeases(leaseRows)
+      },
+    )
   }, [accountId, propertyId])
 
-  const { byStatus, totalUnits, rentedUnits } = countOccupancy(units)
+  const { byStatus, totalUnits, rentedUnits } = countOccupancy(units, leases)
 
   const snapshot: OccupancySnapshot = {
     totalUnits,

@@ -26,12 +26,12 @@ export function OccupancySnapshotCard({ loading, error, snapshot }: OccupancySna
       <dt>Occupancy rate</dt>
       <dd>
         {snapshot.occupancyRate !== null ? percentFormatter.format(snapshot.occupancyRate) : '—'} (
-        {snapshot.rentedUnits} of {snapshot.totalUnits} units rented)
+        {snapshot.rentedUnits} of {snapshot.totalUnits} units with a current lease)
       </dd>
 
       {Object.entries(snapshot.byStatus).map(([status, count]) => (
         <div key={status}>
-          <dt>{status}</dt>
+          <dt>Stored status: {status}</dt>
           <dd>{count}</dd>
         </div>
       ))}

@@ -54,7 +54,7 @@ export function PickListSelect({
   const { options, activeOptions, loading, error, saving, add, archive, restore } = usePickListOptions(listName)
   const [manageOpen, setManageOpen] = useState(false)
 
-  const currentValueOption = resolveCurrentValueOption(value, activeOptions, loading)
+  const currentValueOption = resolveCurrentValueOption(value, activeOptions, loading, options)
   const needsSetup = emptySetup !== undefined && !loading && activeOptions.length === 0 && value === ''
 
   // Selecting what was just created only applies to the setup flow;

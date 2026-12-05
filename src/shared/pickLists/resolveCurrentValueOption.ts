@@ -18,8 +18,15 @@ export function resolveCurrentValueOption(
   value: string,
   activeOptions: { value: string }[],
   loading: boolean,
+  // ZMRRE-136: every option incl. archived. When given, a value that is in
+  // the list but archived reads "(archived)"; a value absent from the list
+  // entirely (free text, e.g. "occupied") reads "(not in list)". Omitted =
+  // old behavior for callers that cannot tell the two apart.
+  allOptions?: { value: string }[],
 ): CurrentValueOption | null {
   if (value === '') return null
   if (activeOptions.some((o) => o.value === value)) return null
-  return { value, label: loading ? value : `${value} (archived)` }
+  if (loading) return { value, label: value }
+  const known = allOptions === undefined || allOptions.some((o) => o.value === value)
+  return { value, label: `${value} ${known ? '(archived)' : '(not in list)'}` }
 }

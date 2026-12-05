@@ -1,20 +1,25 @@
 import type { Unit } from '../units/unitsQueries'
+import { getLeaseStatus } from '../leases/leaseStatus'
 
-// ZMRRE-136 — the ONE definition of "what counts as occupied". The
-// property header stat (PropertyPhysicalFactsStats), the KPI Occupancy
-// Snapshot card and every unit card read it from here; none of them may
-// compare unit.status strings on their own.
-//
-// A unit is occupied when its stored status is the unit_status pick-list
-// value 'Rented' (supabase/migrations/20260911130000_units.sql). Any other
-// value, including free-text such as 'Occupied', is NOT counted and is
-// surfaced by unitStatusIssue() instead of being silently treated as vacant.
-export const OCCUPIED_UNIT_STATUS = 'Rented'
+// ZMRRE-136: the ONE definition of "occupied". A unit is occupied when it has
+// a current lease today (non-archived, started, not ended; the same
+// getLeaseStatus rule as the Monthly rent card and the unit card's current
+// lease). The stored unit.status is a label, not the count. The property
+// header, the KPI Occupancy snapshot and the unit cards all call this.
+// ZMRRE-128's utilityUsageLogic.occupancyOver(null, today, leases) applies the
+// same inclusive start/end rule; occupancy.test.ts asserts they agree.
+export interface LeaseDates {
+  unitId: string
+  startDate: string
+  endDate: string | null
+}
 
-export const KNOWN_UNIT_STATUSES = ['Rented', 'Vacant - Ready', 'Renovating', 'Listed'] as const
+export function isLeaseCurrent(lease: { startDate: string; endDate: string | null }, today?: string): boolean {
+  return getLeaseStatus({ start_date: lease.startDate, end_date: lease.endDate }, today) === 'active'
+}
 
-export function isUnitOccupied(unit: Pick<Unit, 'status' | 'archived'>): boolean {
-  return !unit.archived && unit.status === OCCUPIED_UNIT_STATUS
+export function unitHasCurrentLease(unitId: string, leases: LeaseDates[], today?: string): boolean {
+  return leases.some((l) => l.unitId === unitId && isLeaseCurrent(l, today))
 }
 
 export interface OccupancyCounts {
@@ -23,34 +28,38 @@ export interface OccupancyCounts {
   byStatus: Record<string, number>
 }
 
-export function countOccupancy(units: Array<Pick<Unit, 'status' | 'archived'>>): OccupancyCounts {
+export function countOccupancy(
+  units: Array<Pick<Unit, 'id' | 'status' | 'archived'>>,
+  leases: LeaseDates[],
+  today?: string,
+): OccupancyCounts {
   const active = units.filter((u) => !u.archived)
   const byStatus: Record<string, number> = {}
   for (const unit of active) byStatus[unit.status] = (byStatus[unit.status] ?? 0) + 1
   return {
     totalUnits: active.length,
-    rentedUnits: active.filter(isUnitOccupied).length,
+    rentedUnits: active.filter((u) => unitHasCurrentLease(u.id, leases, today)).length,
     byStatus,
   }
 }
 
-// Why a unit card and the header could disagree: null when consistent.
-// `hasCurrentLease` is whether the unit has a non-archived active lease.
+const OCCUPIED_LABELS = ['occupied', 'rented']
+const NOT_OCCUPIED_LABELS = ['vacant', 'vacant - ready', 'renovating', 'listed', 'off market', 'off-market']
+
+// Warn only on a real conflict between the stored label and the lease.
+// Case-insensitive: "occupied" with a lease is fine.
 export function unitStatusIssue(status: string, hasCurrentLease: boolean): string | null {
-  if (status && !(KNOWN_UNIT_STATUSES as readonly string[]).includes(status)) {
-    return `Status "${status}" is not a unit status option, so this unit is not counted as occupied.`
+  const s = status.trim().toLowerCase()
+  if (hasCurrentLease && NOT_OCCUPIED_LABELS.includes(s)) {
+    return `This unit has a current lease, so it counts as occupied, but its status says "${status}".`
   }
-  if (hasCurrentLease && status !== OCCUPIED_UNIT_STATUS) {
-    return `This unit has a current lease but its status is "${status || 'Not set'}", so it is not counted as occupied.`
-  }
-  if (!hasCurrentLease && status === OCCUPIED_UNIT_STATUS) {
-    return 'Status is Rented but there is no current lease.'
+  if (!hasCurrentLease && OCCUPIED_LABELS.includes(s)) {
+    return `Status says "${status}" but there is no current lease, so this unit does not count as occupied.`
   }
   return null
 }
 
-// Tenant(s) line text. A current lease with no tenant rows must never read
-// as a bare dash next to "occupied": say it is missing.
+// Tenant(s) line text. A current lease with no tenant rows never reads as a bare dash.
 export function tenantsLabel(tenants: Array<{ name: string }>): { text: string; missing: boolean } {
   const names = tenants.map((t) => t.name).filter(Boolean)
   return names.length > 0 ? { text: names.join(', '), missing: false } : { text: 'Not on file', missing: true }

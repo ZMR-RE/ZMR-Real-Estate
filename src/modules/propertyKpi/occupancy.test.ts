@@ -1,25 +1,41 @@
 import { describe, expect, it } from 'vitest'
-import { countOccupancy, isUnitOccupied, tenantsLabel, unitStatusIssue } from './occupancy'
+import { countOccupancy, tenantsLabel, unitHasCurrentLease, unitStatusIssue } from './occupancy'
+import { occupancyOver } from '../utilityUsage/utilityUsageLogic'
 
-const u = (status: string, archived = false) => ({ status, archived })
+const TODAY = '2026-12-05'
+const u = (id: string, status: string, archived = false) => ({ id, status, archived })
+const lease = (unitId: string, startDate: string, endDate: string | null) => ({ unitId, startDate, endDate })
 
 describe('occupancy single source (ZMRRE-136)', () => {
-  it('header, KPI and unit cards agree for the same units', () => {
-    const units = [u('Rented'), u('Rented'), u('Vacant - Ready'), u('Rented', true)]
-    const counts = countOccupancy(units)
-    expect(counts.totalUnits).toBe(3)
-    expect(counts.rentedUnits).toBe(2)
-    expect(units.filter((x) => !x.archived && isUnitOccupied(x)).length).toBe(counts.rentedUnits)
+  const units = [u('a', 'occupied'), u('b', 'Rented'), u('c', 'Vacant - Ready'), u('d', 'Rented', true), u('e', 'Listed')]
+  const leases = [lease('a', '2026-01-01', null), lease('b', '2026-06-01', '2027-05-31'), lease('c', '2026-02-01', '2026-11-30'), lease('e', '2027-01-01', null)]
+
+  it('lowercase "occupied" with a lease counts; no lease is not occupied whatever the status', () => {
+    const c = countOccupancy(units, leases, TODAY)
+    expect(c.totalUnits).toBe(4)
+    expect(c.rentedUnits).toBe(2) // a, b. c ended, e upcoming, d archived
+    expect(unitHasCurrentLease('b', [], TODAY)).toBe(false)
   })
-  it('a free-text "Occupied" status is not counted and is flagged on the card', () => {
-    expect(countOccupancy([u('Occupied'), u('Occupied'), u('Occupied')]).rentedUnits).toBe(0)
-    expect(unitStatusIssue('Occupied', true)).toMatch(/not a unit status option/)
+  it('header, KPI, unit cards and the 128 per-unit math agree', () => {
+    const c = countOccupancy(units, leases, TODAY) // header + KPI share this
+    const cards = units.filter((x) => !x.archived && unitHasCurrentLease(x.id, leases, TODAY)).length // unit cards
+    const utility = occupancyOver(null, TODAY, leases).fullUnits // ZMRRE-128 math, point in time
+    expect(cards).toBe(c.rentedUnits)
+    expect(utility).toBe(c.rentedUnits)
   })
-  it('flags status/lease mismatches both ways, none when consistent', () => {
-    expect(unitStatusIssue('Vacant - Ready', true)).toMatch(/current lease/)
-    expect(unitStatusIssue('Rented', false)).toMatch(/no current lease/)
+  it('archived leases are excluded by the caller query; end date is inclusive', () => {
+    expect(unitHasCurrentLease('x', [lease('x', '2026-01-01', TODAY)], TODAY)).toBe(true)
+    expect(unitHasCurrentLease('x', [lease('x', '2026-01-01', '2026-12-04')], TODAY)).toBe(false)
+  })
+  it('warns only on a real conflict', () => {
+    expect(unitStatusIssue('occupied', true)).toBeNull()
     expect(unitStatusIssue('Rented', true)).toBeNull()
-    expect(unitStatusIssue('Listed', false)).toBeNull()
+    expect(unitStatusIssue('', true)).toBeNull()
+    expect(unitStatusIssue('Vacant - Ready', false)).toBeNull()
+    expect(unitStatusIssue('Vacant - Ready', true)).toMatch(/current lease/)
+    expect(unitStatusIssue('Listed', true)).not.toBeNull()
+    expect(unitStatusIssue('OCCUPIED', false)).toMatch(/no current lease/)
+    expect(unitStatusIssue('Rented', false)).not.toBeNull()
   })
   it('a lease with no tenant rows never shows a bare dash', () => {
     expect(tenantsLabel([])).toEqual({ text: 'Not on file', missing: true })

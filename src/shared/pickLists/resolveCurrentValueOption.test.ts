@@ -37,4 +37,11 @@ describe('resolveCurrentValueOption', () => {
     expect(whileLoading?.label).toBe('Conventional')
     expect(afterLoad?.label).toBe('Conventional (archived)')
   })
+
+  it('ZMRRE-136: a value missing from the whole list reads "(not in list)", an archived one still "(archived)"', () => {
+    const all = [{ value: 'Rented' }, { value: 'Listed' }]
+    expect(resolveCurrentValueOption('occupied', [{ value: 'Rented' }], false, all)?.label).toBe('occupied (not in list)')
+    expect(resolveCurrentValueOption('Listed', [{ value: 'Rented' }], false, all)?.label).toBe('Listed (archived)')
+    expect(resolveCurrentValueOption('occupied', [], true, all)?.label).toBe('occupied')
+  })
 })
