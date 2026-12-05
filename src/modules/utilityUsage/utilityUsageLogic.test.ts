@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { analyzeBills, attributionNote, latestFlag, occupancyOver, type LeaseOccupancy } from './utilityUsageLogic'
+import { usageUnitFor, analyzeBills, attributionNote, latestFlag, occupancyOver, type LeaseOccupancy } from './utilityUsageLogic'
 
 // Fictional move-in dates; people counts unknown (null) like the real data today.
 const moveIn = (unit: string, d: string): LeaseOccupancy => ({ unitId: unit, startDate: d, endDate: null, occupants: null })
@@ -109,5 +109,14 @@ describe('only the newest bill drives the headline flag', () => {
   })
   it('latestFlag returns the newest bill when it is flagged', () => {
     expect(latestFlag(analyzeBills(series, leases, '2026-07-21'))?.billId).toBe('b7')
+  })
+})
+
+describe('fixed usage unit per utility', () => {
+  it('maps water, gas and electric; unknown stays null', () => {
+    expect(usageUnitFor('Water')).toBe('thousand gallons')
+    expect(usageUnitFor('Gas, top floor')).toBe('therms')
+    expect(usageUnitFor('Electric, 30-bill layout test')).toBe('kWh')
+    expect(usageUnitFor('Trash')).toBeNull()
   })
 })

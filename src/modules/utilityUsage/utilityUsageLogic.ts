@@ -162,3 +162,14 @@ export function latestFlag(rows: BillAnalysis[]): BillAnalysis | null {
   const last = rows[rows.length - 1]
   return last && last.flagged ? last : null
 }
+
+export const USAGE_UNITS = ['thousand gallons', 'therms', 'kWh'] as const
+
+// One fixed usage unit per utility type. Unknown types return null: the form then offers the fixed list.
+export function usageUnitFor(utilityType: string): (typeof USAGE_UNITS)[number] | null {
+  const t = utilityType.toLowerCase()
+  if (t.includes('water') || t.includes('sewer')) return 'thousand gallons'
+  if (t.includes('gas')) return 'therms'
+  if (t.includes('electric')) return 'kWh'
+  return null
+}

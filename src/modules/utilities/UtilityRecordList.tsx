@@ -87,7 +87,7 @@ export function UtilityRecordList({
         <summary>
           {record.utility_type} usage and occupancy{record.responsibility === 'Owner' ? ' (owner pays)' : ''}
         </summary>
-        <UtilityUsage propertyId={propertyId} utilityRecordId={record.id} editing={!readOnly} />
+        <UtilityUsage propertyId={propertyId} utilityRecordId={record.id} utilityType={record.utility_type} editing={!readOnly} />
       </details>
     ))}
     </>

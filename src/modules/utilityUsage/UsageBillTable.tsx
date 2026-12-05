@@ -1,6 +1,8 @@
 import { formatDateOnly } from '../../shared/dateFormat'
 import { attributionNote, latestFlag, type BillAnalysis, type MeterScope } from './utilityUsageLogic'
 import { monthYear } from './UsageChart'
+import { BillDocumentLink } from './BillDocumentLink'
+import type { DocOption } from './utilityUsageQueries'
 
 const usd = (n: number | null) => (n === null ? 'Not confirmed' : n < 0 ? `-$${Math.abs(n).toFixed(2)}` : `$${n.toFixed(2)}`)
 const num = (n: number | null) => (n === null ? 'Not confirmed' : String(n))
@@ -11,9 +13,9 @@ function occupancyText(r: BillAnalysis) {
   return `${r.occupancy.fullUnits} unit${r.occupancy.fullUnits === 1 ? '' : 's'}`
 }
 
-interface Props { docLabels: Record<string, string | null>; rows: BillAnalysis[]; unit: string; scope: MeterScope | null; sharedUnits: string[]; editing: boolean; onArchive: (id: string) => void }
+interface Props { docs: Record<string, DocOption>; rows: BillAnalysis[]; unit: string; scope: MeterScope | null; sharedUnits: string[]; editing: boolean; onArchive: (id: string) => void }
 
-export function UsageBillTable({ docLabels, rows, unit, scope, sharedUnits, editing, onArchive }: Props) {
+export function UsageBillTable({ docs, rows, unit, scope, sharedUnits, editing, onArchive }: Props) {
   const flagged = latestFlag(rows)
   return (
     <>
@@ -39,7 +41,7 @@ export function UsageBillTable({ docLabels, rows, unit, scope, sharedUnits, edit
                 <td data-label="Occupied">{occupancyText(r)}</td>
                 <td data-label="Per unit">{num(r.usagePerOccupiedUnit)}</td>
                 <td data-label="Per person">{num(r.usagePerPerson)}</td>
-                <td data-label="Bill document">{r.billId in docLabels ? (docLabels[r.billId] ?? 'Attached') : 'None attached'}</td>
+                <td data-label="Bill document">{docs[r.billId] ? <BillDocumentLink doc={docs[r.billId]} /> : 'None'}</td>
                 {editing && <td><button type="button" onClick={() => { if (window.confirm('Archive this bill? It leaves the chart and the comparison.')) onArchive(r.billId) }}>Archive</button></td>}
               </tr>
             ))}
