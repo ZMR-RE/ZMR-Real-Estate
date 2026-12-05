@@ -3188,7 +3188,7 @@ button[type='submit'].transaction-form-secondary-submit:hover:not(:disabled) {
 .usage-chart-value { font-size: 12px; line-height: 14px; color: var(--text-h); white-space: nowrap; }
 .usage-chart-col.is-last .usage-chart-value { align-self: flex-end; }
 .usage-chart-label { flex: 0 0 18px; font-size: 11px; line-height: 18px; color: var(--text); white-space: nowrap; width: 100%; text-align: center; overflow: visible; position: relative; }
-.usage-chart-col.is-last .usage-chart-label { text-align: right; }
+.usage-chart-col.is-last .usage-chart-label { position: absolute; right: 0; bottom: 0; width: auto; text-align: right; }
 .usage-chart + .usage-meter-note { margin-top: 12px; }
 .usage-section { margin-top: 8px; padding-bottom: 20px; }
 .usage-meter-note { color: var(--text-h); margin: 8px 0; }
@@ -3203,6 +3203,9 @@ button[type='submit'].transaction-form-secondary-submit:hover:not(:disabled) {
 .usage-table { overflow: auto; max-height: 420px; }
 .usage-table table { display: table; min-width: 780px; margin-top: 0; }
 .usage-table th { position: sticky; top: 0; background: var(--surface); z-index: 1; }
+/* Must out-rank .app-main:has(.tab-bar) thead th, whose page-level offset otherwise lands inside this box. */
+.app-main .usage-table thead th,
+.app-main:has(.tab-bar) .usage-table thead th { top: 0; }
 @media (max-width: 600px) {
   .usage-table table { min-width: 0; }
   .usage-table th { position: static; }

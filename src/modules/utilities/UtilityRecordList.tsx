@@ -5,6 +5,8 @@ import type { UtilityRecord, UtilityRecordInput } from './utilitiesQueries'
 interface UtilityRecordListProps {
   records: UtilityRecord[]
   propertyId: string
+  // Unit cards also show building and shared meters, so an empty list means no unit-only records.
+  unitScope?: boolean
   // Box interaction standard: the box's default view state shows plain
   // read-only rows, no per-row Edit.
   readOnly?: boolean
@@ -18,6 +20,7 @@ interface UtilityRecordListProps {
 export function UtilityRecordList({
   records,
   propertyId,
+  unitScope = false,
   readOnly = false,
   editingId,
   saving,
@@ -26,7 +29,7 @@ export function UtilityRecordList({
   onCancel,
 }: UtilityRecordListProps) {
   if (records.length === 0) {
-    return <p className="empty-state">No utility records yet — add the first one to keep providers handy.</p>
+    return <p className="empty-state">{unitScope ? 'No unit-only utility records.' : 'No utility records yet — add the first one to keep providers handy.'}</p>
   }
 
   return (
