@@ -2308,26 +2308,28 @@ form > .property-field-group:first-of-type {
   }
 }
 
-/* ZMRRE-137: inside a box, `overflow: clip` (see .collapsible-section) cut
-   off any table wider than the box, with no way to scroll to the hidden
-   columns (Utility records lost Notes at 768px). The shared
-   useOverflowingTables hook adds `is-overflowing` to a .table-scroll only
-   while its table is wider than the wrapper; only then does it scroll
-   sideways (and, as on phones above, its header pins to the scroll box
-   instead of the page). Tables that fit keep the page-level sticky header.
-   The table grows to its content so its border spans every column. */
-.collapsible-section .table-scroll.is-overflowing {
+/* ZMRRE-137 / ZMRRE-140: a table wider than its wrapper used to spill past
+   the box (`overflow: clip` on .collapsible-section cut it off at 768px) or
+   past the page (Action queue > Reconciliation, Settings tables widened the
+   whole page, sliding the header and menu off screen at 768-1024px). The
+   shared useOverflowingTables hook (run per box and once over .app-main in
+   AppShell) adds `is-overflowing` to a .table-scroll only while its table is
+   wider than the wrapper; only then does it scroll sideways (and, as on
+   phones above, its header pins to the scroll box instead of the page).
+   Tables that fit keep the page-level sticky header. The table grows to its
+   content so its border spans every column. */
+.table-scroll.is-overflowing {
   overflow-x: auto;
 }
 
-.collapsible-section .table-scroll.is-overflowing table {
+.table-scroll.is-overflowing table {
   width: max-content;
   min-width: 100%;
   max-width: none;
 }
 
-.app-main .collapsible-section .table-scroll.is-overflowing thead th,
-.collapsible-section .table-scroll.is-overflowing thead th {
+.app-main .table-scroll.is-overflowing thead th,
+.table-scroll.is-overflowing thead th {
   top: 0;
 }
 

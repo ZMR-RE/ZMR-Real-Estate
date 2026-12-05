@@ -1,5 +1,7 @@
+import { useRef } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from './auth/AuthContext'
+import { useOverflowingTables } from './useOverflowingTables'
 
 const NAV_ITEMS = [
   { to: '/properties', label: 'Properties' },
@@ -20,6 +22,9 @@ const IS_PRACTICE = import.meta.env.VITE_PRACTICE_TARGET === 'true'
 
 export function AppShell() {
   const { session, signOut } = useAuth()
+  // ZMRRE-140: a table wider than the page scrolls inside its own wrapper, never the whole page.
+  const mainRef = useRef<HTMLElement>(null)
+  useOverflowingTables(mainRef)
 
   return (
     <div className={IS_PRACTICE ? 'app-shell app-shell--practice' : 'app-shell'}>
@@ -45,7 +50,7 @@ export function AppShell() {
           </button>
         </div>
       </nav>
-      <main className="app-main">
+      <main className="app-main" ref={mainRef}>
         <Outlet />
       </main>
     </div>
