@@ -41,4 +41,20 @@ describe('occupancy single source (ZMRRE-136)', () => {
     expect(tenantsLabel([])).toEqual({ text: 'Not on file', missing: true })
     expect(tenantsLabel([{ name: 'A' }, { name: 'B' }])).toEqual({ text: 'A, B', missing: false })
   })
+
+  it('open-ended lease is occupied; stored vacant shows the conflict', () => {
+    const open = [lease('o', '2025-01-01', null)]
+    expect(countOccupancy([u('o', 'Vacant - Ready')], open, TODAY).rentedUnits).toBe(1)
+    expect(unitStatusIssue('Vacant - Ready', true)).toMatch(/current lease/)
+  })
+  it('blank status with a current lease is occupied with no warning', () => {
+    expect(countOccupancy([u('b', '')], [lease('b', '2026-01-01', null)], TODAY).rentedUnits).toBe(1)
+    expect(unitStatusIssue('', true, ['Rented', 'Listed'])).toBeNull()
+  })
+  it('a status not in the live pick list warns; empty or unloaded list skips the check', () => {
+    expect(unitStatusIssue('Mystery', false, ['Rented', 'Listed'])).toMatch(/not in the unit status list/)
+    expect(unitStatusIssue('rented', true, ['Rented'])).toBeNull()
+    expect(unitStatusIssue('Mystery', false, [])).toBeNull()
+    expect(unitStatusIssue('Mystery', false, null)).toBeNull()
+  })
 })

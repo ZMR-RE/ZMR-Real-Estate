@@ -46,15 +46,20 @@ export function countOccupancy(
 const OCCUPIED_LABELS = ['occupied', 'rented']
 const NOT_OCCUPIED_LABELS = ['vacant', 'vacant - ready', 'renovating', 'listed', 'off market', 'off-market']
 
-// Warn only on a real conflict between the stored label and the lease.
-// Case-insensitive: "occupied" with a lease is fine.
-export function unitStatusIssue(status: string, hasCurrentLease: boolean): string | null {
+// Warn on a real conflict between the stored label and the lease, or when the
+// label is not in the account's live unit_status pick list (the same source the
+// Unit edit form uses; pass its values, or null/empty while loading or unset,
+// which skips that check). Blank is never a conflict. Case-insensitive.
+export function unitStatusIssue(status: string, hasCurrentLease: boolean, listValues?: string[] | null): string | null {
   const s = status.trim().toLowerCase()
   if (hasCurrentLease && NOT_OCCUPIED_LABELS.includes(s)) {
     return `This unit has a current lease, so it counts as occupied, but its status says "${status}".`
   }
   if (!hasCurrentLease && OCCUPIED_LABELS.includes(s)) {
     return `Status says "${status}" but there is no current lease, so this unit does not count as occupied.`
+  }
+  if (s && listValues && listValues.length > 0 && !listValues.some((v) => v.trim().toLowerCase() === s)) {
+    return `Status "${status}" is not in the unit status list.`
   }
   return null
 }

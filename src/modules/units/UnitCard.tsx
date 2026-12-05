@@ -12,7 +12,9 @@ import { useLeases } from '../leases/useLeases'
 import { getLeaseStatus } from '../leases/leasesQueries'
 import { formatDateOnly } from '../../shared/dateFormat'
 import { getSecurityDepositForLease } from '../securityDeposits/securityDepositsQueries'
-import { tenantsLabel, unitStatusIssue } from '../propertyKpi/occupancy'
+import { tenantsLabel } from '../propertyKpi/occupancy'
+import { UnitOccupancyNote } from './UnitOccupancyNote'
+import { usePickListOptions } from '../../shared/pickLists/usePickListOptions'
 import { UtilityRecordsSection } from '../utilities/UtilityRecordsSection'
 
 interface UnitCardProps {
@@ -60,6 +62,8 @@ export function UnitCard({
   onToggleUnitArchived,
 }: UnitCardProps) {
   const { accountId } = useAuth()
+  const { activeOptions: statusOptions, loading: statusListLoading } = usePickListOptions('unit_status')
+  const statusListValues = statusListLoading ? null : statusOptions.map((o) => o.value)
   // Roadmap item 2 — "+ End lease... prompts/links to the Security
   // Deposit return workflow." Set once a lease has just been ended;
   // holds whether an existing deposit was found for it (link to
@@ -120,14 +124,9 @@ export function UnitCard({
     <div className={`unit-card${unit.archived ? ' row-voided' : ''}`}>
       {!isSingleUnit && <h3>{unit.unit_label}</h3>}
       <p>Status: {unit.status || 'Not set'}</p>
-      {!unit.archived && unitStatusIssue(unit.status, currentLeases.length > 0) && (
-        <p className="unit-rent-value--warning" role="status">
-          {unitStatusIssue(unit.status, currentLeases.length > 0)}
-        </p>
+      {!unit.archived && (
+        <UnitOccupancyNote status={unit.status} hasCurrentLease={currentLeases.length > 0} listValues={statusListValues} />
       )}
-      <span className={`status-badge ${unit.archived ? 'status-badge-neutral' : 'status-badge-success'}`}>
-        {unit.archived ? 'Archived' : 'Active'}
-      </span>
 
       {/* Roadmap item 1 — "at a glance, no click required": tenant(s),
           rent, lease end date, straight from the current active
