@@ -180,3 +180,11 @@ export function usageUnitFor(utilityType: string): (typeof USAGE_UNITS)[number] 
   if (t.includes('electric')) return 'kWh'
   return null
 }
+
+// Which meters a unit card shows: a building meter on every unit; a shared meter only on the units it names.
+// Unknown scope (null) or a one-unit meter is not shown here, so nothing is claimed that was not recorded.
+export function meterAppliesToUnit(r: { meter_scope: MeterScope | null; shared_unit_ids: string[] | null }, unitId: string): boolean {
+  if (r.meter_scope === 'building') return true
+  if (r.meter_scope === 'shared') return (r.shared_unit_ids ?? []).includes(unitId)
+  return false
+}

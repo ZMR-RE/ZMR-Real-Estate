@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { usageUnitFor, analyzeBills, attributionNote, latestFlag, occupancyOver, type LeaseOccupancy } from './utilityUsageLogic'
+import { meterAppliesToUnit, usageUnitFor, analyzeBills, attributionNote, latestFlag, occupancyOver, type LeaseOccupancy } from './utilityUsageLogic'
 
 // Fictional move-in dates; people counts unknown (null) like the real data today.
 const moveIn = (unit: string, d: string): LeaseOccupancy => ({ unitId: unit, startDate: d, endDate: null, occupants: null })
@@ -129,5 +129,15 @@ describe('wording when earlier occupancy is known but different', () => {
     const x = analyzeBills(bills, l, '2000-01-01')
     expect(x[3].reason).toBe('occupancy_change')
     expect(x[3].action).toMatch(/differs/)
+  })
+})
+
+describe('unit card meters', () => {
+  it('building meter on every unit, shared meter only on named units, unknown scope on none', () => {
+    expect(meterAppliesToUnit({ meter_scope: 'building', shared_unit_ids: null }, 'u2')).toBe(true)
+    expect(meterAppliesToUnit({ meter_scope: 'shared', shared_unit_ids: ['u1', 'u3'] }, 'u1')).toBe(true)
+    expect(meterAppliesToUnit({ meter_scope: 'shared', shared_unit_ids: ['u1', 'u3'] }, 'u2')).toBe(false)
+    expect(meterAppliesToUnit({ meter_scope: null, shared_unit_ids: null }, 'u1')).toBe(false)
+    expect(meterAppliesToUnit({ meter_scope: 'unit', shared_unit_ids: null }, 'u1')).toBe(false)
   })
 })

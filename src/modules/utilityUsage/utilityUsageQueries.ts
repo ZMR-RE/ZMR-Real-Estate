@@ -89,6 +89,11 @@ export async function listUnitOptions(accountId: string, propertyId: string): Pr
   const { data, error } = await supabase.from('units').select('id, unit_label').eq('account_id', accountId).eq('property_id', propertyId).eq('archived', false).order('unit_label').returns<UnitOption[]>()
   return { data: data ?? [], error }
 }
+export async function countUnits(accountId: string, propertyId: string) {
+  const { count } = await supabase.from('units').select('id', { count: 'exact', head: true }).eq('account_id', accountId).eq('property_id', propertyId).eq('archived', false)
+  return count ?? 0
+}
+
 export interface DocOption { id: string; label: string | null; category: string; link_url: string | null; storage_path: string | null }
 export async function listDocOptions(accountId: string, propertyId: string): Promise<{ data: DocOption[]; error: { message: string } | null }> {
   const { data, error } = await supabase.from('documents').select('id, label, category, link_url, storage_path').eq('account_id', accountId).eq('property_id', propertyId).order('uploaded_at', { ascending: false }).limit(200).returns<DocOption[]>()

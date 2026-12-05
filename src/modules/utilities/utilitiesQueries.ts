@@ -13,6 +13,8 @@ export interface UtilityRecord {
   // a new section).
   provider_name: string | null
   provider_contact: string | null
+  meter_scope: 'building' | 'shared' | 'unit' | null
+  shared_unit_ids: string[] | null
   updated_at: string
 }
 
@@ -25,7 +27,7 @@ export interface UtilityRecordInput {
 }
 
 const UTILITY_RECORD_COLUMNS =
-  'id, property_id, unit_id, utility_type, responsibility, notes, provider_name, provider_contact, updated_at'
+  'id, property_id, unit_id, utility_type, responsibility, notes, provider_name, provider_contact, meter_scope, shared_unit_ids, updated_at'
 
 // unitId null lists building-level records only; a real id lists that
 // unit's records only — the two scopes never mix in one listing, same

@@ -35,11 +35,12 @@ export function UtilityRecordsSection({ propertyId, unitId = null }: UtilityReco
   return (
     <EditableSection
       title="Utility records"
+      id={unitId ? undefined : 'utility-records'}
       onEditStart={cancelForm}
       view={
         <>
           {error && <p role="alert">{error}</p>}
-          {unitId && <BuildingMeterNotes propertyId={propertyId} />}
+          {unitId && <BuildingMeterNotes propertyId={propertyId} unitId={unitId} />}
           {loading ? <p>Loading…</p> : <UtilityRecordList records={records} propertyId={propertyId} readOnly editingId={null} saving={saving} onStartEditing={() => {}} onSave={() => {}} onCancel={() => {}} />}
         </>
       }
