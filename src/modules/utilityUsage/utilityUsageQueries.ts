@@ -1,4 +1,5 @@
 import { supabase } from '../../shared/supabaseClient'
+import { listDocuments } from '../documents/documentsQueries'
 import type { LeaseOccupancy, MeterScope } from './utilityUsageLogic'
 
 export interface UtilityBillRow {
@@ -9,6 +10,7 @@ export interface UtilityBillRow {
   usage_unit: string | null
   cost: number | null
   source_document_id: string | null
+  archived: boolean
 }
 
 export interface BillInput {
@@ -26,7 +28,7 @@ export interface MeterSettings {
   shared_unit_ids: string[] | null
 }
 
-const BILL_COLUMNS = 'id, utility_record_id, period_end, usage, usage_unit, cost, source_document_id'
+const BILL_COLUMNS = 'id, utility_record_id, period_end, usage, usage_unit, cost, source_document_id, archived'
 
 export async function listBills(accountId: string, utilityRecordId: string) {
   return supabase
@@ -34,7 +36,6 @@ export async function listBills(accountId: string, utilityRecordId: string) {
     .select(BILL_COLUMNS)
     .eq('account_id', accountId)
     .eq('utility_record_id', utilityRecordId)
-    .eq('archived', false)
     .order('period_end')
     .returns<UtilityBillRow[]>()
 }
@@ -50,6 +51,11 @@ export async function createBill(accountId: string, propertyId: string, utilityR
 // Soft archive only (CLAUDE.md data safety): a mistaken bill is archived, never hard-deleted.
 export async function archiveBill(id: string) {
   return supabase.from('utility_bills').update({ archived: true }).eq('id', id)
+}
+
+// Restore undoes Archive: the bill is never deleted.
+export async function restoreBill(id: string) {
+  return supabase.from('utility_bills').update({ archived: false }).eq('id', id)
 }
 
 export async function getMeterSettings(utilityRecordId: string) {
@@ -96,6 +102,8 @@ export async function countUnits(accountId: string, propertyId: string) {
 
 export interface DocOption { id: string; label: string | null; category: string; link_url: string | null; storage_path: string | null }
 export async function listDocOptions(accountId: string, propertyId: string): Promise<{ data: DocOption[]; error: { message: string } | null }> {
-  const { data, error } = await supabase.from('documents').select('id, label, category, link_url, storage_path').eq('account_id', accountId).eq('property_id', propertyId).order('uploaded_at', { ascending: false }).limit(200).returns<DocOption[]>()
-  return { data: data ?? [], error }
+  // listDocuments pages through every row, so a bill's document is never missing because it is old.
+  const { data, error } = await listDocuments(accountId, propertyId)
+  const rows = (data ?? []).map((d) => ({ id: d.id, label: d.label, category: d.category, link_url: d.link_url, storage_path: d.storage_path }))
+  return { data: rows as DocOption[], error: error ? { message: error.message } : null }
 }

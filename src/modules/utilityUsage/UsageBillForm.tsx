@@ -1,6 +1,6 @@
 import { useId, useState, type FormEvent } from 'react'
 import { CurrencyAmountInput } from '../../shared/CurrencyAmountInput'
-import { USAGE_UNITS, usageUnitFor } from './utilityUsageLogic'
+import { USAGE_UNITS, docDisplayName, usageUnitFor } from './utilityUsageLogic'
 import type { BillInput, DocOption } from './utilityUsageQueries'
 
 interface Props { docs: DocOption[]; utilityType: string; saving: boolean; onSave: (input: BillInput) => Promise<boolean>; onCancel: () => void }
@@ -52,7 +52,7 @@ export function UsageBillForm({ docs, utilityType, saving, onSave, onCancel }: P
       <label htmlFor={`ub_doc-${uid}`}>Bill document (from this property's Documents)</label>
       <select id={`ub_doc-${uid}`} value={docId} onChange={(e) => setDocId(e.target.value)}>
         <option value="">None</option>
-        {docs.map((d) => <option key={d.id} value={d.id}>{d.label ?? d.category}</option>)}
+        {docs.map((d) => <option key={d.id} value={d.id}>{docDisplayName(d)}</option>)}
       </select>
       {error && <p role="alert">{error}</p>}
       <div className="usage-bill-form-actions">

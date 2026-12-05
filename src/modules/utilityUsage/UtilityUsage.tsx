@@ -5,6 +5,7 @@ import { UsageBillTable } from './UsageBillTable'
 import { useUtilityUsage } from './useUtilityUsage'
 import type { DocOption } from './utilityUsageQueries'
 import { attributionNote } from './utilityUsageLogic'
+import { ArchivedBills } from './ArchivedBills'
 import { MeterSettingsForm } from './MeterSettingsForm'
 
 interface Props { propertyId: string; utilityRecordId: string; utilityType: string; editing: boolean }
@@ -13,6 +14,7 @@ interface Props { propertyId: string; utilityRecordId: string; utilityType: stri
 export function UtilityUsage({ propertyId, utilityRecordId, utilityType, editing }: Props) {
   const u = useUtilityUsage(propertyId, utilityRecordId)
   const [adding, setAdding] = useState(false)
+  const [showArchived, setShowArchived] = useState(false)
   if (u.loading) return <p>Loading…</p>
   const docMap: Record<string, DocOption> = {}
   for (const b of u.bills) { const d = b.source_document_id ? u.docs.find((x) => x.id === b.source_document_id) : undefined; if (d) docMap[b.id] = d }
@@ -31,6 +33,8 @@ export function UtilityUsage({ propertyId, utilityRecordId, utilityType, editing
       {editing && (
         <>
           <MeterSettingsForm key={JSON.stringify(u.meter)} recordId={utilityRecordId} initial={u.meter} units={u.units} saving={u.saving} onSave={u.saveMeter} />
+          <label><input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} /> Show archived bills ({u.archivedBills.length})</label>
+          {showArchived && <ArchivedBills bills={u.archivedBills} saving={u.saving} onRestore={u.putBack} />}
           {adding
             ? <UsageBillForm docs={u.docs} utilityType={utilityType} saving={u.saving} onSave={u.addBill} onCancel={() => setAdding(false)} />
             : <button type="button" onClick={() => setAdding(true)}>Add bill</button>}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { meterAppliesToUnit, usageUnitFor, analyzeBills, attributionNote, latestFlag, occupancyOver, type LeaseOccupancy } from './utilityUsageLogic'
+import { docDisplayName, meterAppliesToUnit, usageUnitFor, analyzeBills, attributionNote, latestFlag, occupancyOver, type LeaseOccupancy } from './utilityUsageLogic'
 
 // Fictional move-in dates; people counts unknown (null) like the real data today.
 const moveIn = (unit: string, d: string): LeaseOccupancy => ({ unitId: unit, startDate: d, endDate: null, occupants: null })
@@ -139,5 +139,28 @@ describe('unit card meters', () => {
     expect(meterAppliesToUnit({ meter_scope: 'shared', shared_unit_ids: ['u1', 'u3'] }, 'u2')).toBe(false)
     expect(meterAppliesToUnit({ meter_scope: null, shared_unit_ids: null }, 'u1')).toBe(false)
     expect(meterAppliesToUnit({ meter_scope: 'unit', shared_unit_ids: null }, 'u1')).toBe(false)
+  })
+})
+
+describe('drop without a same-occupancy comparison', () => {
+  const mk = (v: number[]) => v.map((u, i) => ({ id: `${i}`, periodEnd: `2026-0${i + 1}-15`, usage: u, cost: null }))
+  it('earlier occupancy known but different: low flag, "occupancy differs" wording', () => {
+    const l = [moveIn('u1', '2020-01-01'), moveIn('u2', '2026-03-31')]
+    const x = analyzeBills(mk([10, 10, 10, 10, 3]), l, '2000-01-01')
+    expect(x[4]).toMatchObject({ kind: 'low', reason: 'drop_occupancy_change' })
+    expect(x[4].action).toMatch(/dropped sharply but occupancy differs/)
+  })
+  it('earlier occupancy not confirmed: low flag, "not explained yet" wording', () => {
+    const x = analyzeBills(mk([10, 10, 10, 10, 3]), [moveIn('u1', '2026-01-01')], '2026-04-01')
+    expect(x[4]).toMatchObject({ kind: 'low', reason: 'drop_unconfirmed' })
+    expect(x[4].action).toMatch(/this drop is not explained yet/)
+  })
+})
+
+describe('document display name', () => {
+  it('uses the label, else the category, else a plain name', () => {
+    expect(docDisplayName({ label: 'Nov bill', category: 'Utilities' })).toBe('Nov bill')
+    expect(docDisplayName({ label: null, category: 'Utilities' })).toBe('Utilities')
+    expect(docDisplayName({ label: '  ', category: '' })).toBe('Untitled document')
   })
 })
