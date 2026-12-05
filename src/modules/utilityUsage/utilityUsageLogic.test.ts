@@ -20,7 +20,7 @@ describe('period occupancy', () => {
 })
 
 describe('analyzeBills', () => {
-  const r = analyzeBills(series, leases)
+  const r = analyzeBills(series, leases, '2026-07-21')
   it('Sep 22 is partial and not comparable', () => {
     expect(r[6].reason).toBe('partial_period')
     expect(r[6].usagePerOccupiedUnit).toBeNull()
@@ -30,9 +30,11 @@ describe('analyzeBills', () => {
     expect(n.reason).toBe('occupancy_change')
     expect(n.usagePerOccupiedUnit).toBe(5.67)
     expect(n.usagePerPerson).toBeNull()
+    expect(n.overallAverage).toBe(5)
+    expect(n.ratioToOverall).toBe(3.4)
   })
   it('Sep 22 does not count as same occupancy for a later 3-unit bill', () => {
-    const jan = analyzeBills([...series, { id: 'j', periodEnd: '2027-01-20', usage: 17, cost: null }], leases)[8]
+    const jan = analyzeBills([...series, { id: 'j', periodEnd: '2027-01-20', usage: 17, cost: null }], leases, '2026-07-21')[8]
     expect(jan.comparableBills).toBe(1) // only Nov 19
     expect(jan.reason).toBe('thin_history')
     expect(jan.flagged).toBe(false)
@@ -54,5 +56,35 @@ describe('analyzeBills', () => {
   })
   it('states shared-meter limits', () => {
     expect(attributionNote('shared', ['Unit 1', 'basement'])).toMatch(/Unit 1 \+ basement/)
+  })
+
+  it('Jul 21 and earlier are occupancy unknown, not a vacancy drop', () => {
+    expect(r[5].reason).toBe('occupancy_unknown')
+    expect(r[5].flagged).toBe(false)
+    expect(r[5].occupancy.unknown).toBe(true)
+  })
+  it('a known vacancy never raises a drop flag', () => {
+    const mk = [8, 8, 8, 2].map((v, i) => ({ id: `${i}`, periodEnd: `2026-0${i + 1}-01`, usage: v, cost: null }))
+    const x = analyzeBills(mk, [], '2025-01-01')
+    expect(x[3].reason).toBe('vacant')
+    expect(x[3].flagged).toBe(false)
+  })
+})
+
+describe('lease boundaries are inclusive', () => {
+  const lease = (u: string, s: string, e: string | null): LeaseOccupancy => ({ unitId: u, startDate: s, endDate: e, occupants: null })
+  it('renewal: lease ends Aug 31, next starts Sep 1, period Aug 1 to Sep 30 is full', () => {
+    const o = occupancyOver('2026-08-01', '2026-09-30', [lease('u1', '2026-01-01', '2026-08-31'), lease('u1', '2026-09-01', null)])
+    expect(o).toMatchObject({ fullUnits: 1, partial: false })
+  })
+  it('move-in the day after the last bill is full', () => {
+    expect(occupancyOver('2026-09-01', '2026-10-01', [lease('u1', '2026-09-02', null)])).toMatchObject({ fullUnits: 1, partial: false })
+  })
+  it('move-out the day before the bill is partial', () => {
+    expect(occupancyOver('2026-09-01', '2026-10-01', [lease('u1', '2026-01-01', '2026-09-30')])).toMatchObject({ fullUnits: 0, partial: true })
+  })
+  it('a one-day gap between leases is partial', () => {
+    const o = occupancyOver('2026-08-01', '2026-09-30', [lease('u1', '2026-01-01', '2026-08-30'), lease('u1', '2026-09-01', null)])
+    expect(o.partial).toBe(true)
   })
 })

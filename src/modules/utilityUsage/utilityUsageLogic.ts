@@ -23,10 +23,12 @@ export interface Occupancy {
   partialUnits: number // occupied only part of the period
   people: number | null // null if any full-period lease has unknown occupants
   partial: boolean // true = not comparable with a full-period bill
+  unknown: boolean // occupancy not recorded for this period: no units claimed, never compared
 }
 
 export type FlagKind = 'high' | 'low'
-export type FlagReason = 'possible_leak_or_excess' | 'occupancy_change' | 'drop' | 'thin_history' | 'partial_period'
+export type FlagReason =
+  | 'possible_leak_or_excess' | 'occupancy_change' | 'drop' | 'thin_history' | 'partial_period' | 'occupancy_unknown' | 'vacant'
 
 export interface BillAnalysis {
   billId: string
@@ -37,9 +39,11 @@ export interface BillAnalysis {
   occupancy: Occupancy
   usagePerOccupiedUnit: number | null
   usagePerPerson: number | null
-  trailingAverage: number | null
+  trailingAverage: number | null // same-occupancy bills only
+  overallAverage: number | null // all earlier bills with a usage reading
   comparableBills: number
-  ratioToAverage: number | null // usage / average
+  ratioToAverage: number | null // usage / same-occupancy average
+  ratioToOverall: number | null // usage / overallAverage
   flagged: boolean
   kind: FlagKind | null
   reason: FlagReason | null
@@ -54,49 +58,68 @@ const DAY = 86400000
 const days = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / DAY)
 const round2 = (n: number) => Math.round(n * 100) / 100
 
-// start is exclusive (previous bill date); null start = first bill, point-in-time check on the end date.
-export function occupancyOver(start: string | null, end: string, leases: LeaseOccupancy[]): Occupancy {
-  const from = start ?? end
-  const total = Math.max(days(from, end), 0)
+const addDay = (iso: string) => new Date(Date.parse(iso) + DAY).toISOString().slice(0, 10)
+
+// Period = (start, end]: start is the previous bill date (exclusive), end is this bill date (inclusive).
+// Lease dates are inclusive on both ends (an end date is the last day lived in). null start = first
+// bill, a point-in-time check on the end date. knownFrom = first date occupancy was recorded; a period
+// starting before it is unknown (null in, null out), never 0 units.
+export function occupancyOver(start: string | null, end: string, leases: LeaseOccupancy[], knownFrom: string | null = null): Occupancy {
+  if (knownFrom !== null && (start ?? end) < knownFrom) {
+    return { fullUnits: 0, partialUnits: 0, people: null, partial: false, unknown: true }
+  }
+  const first = start === null ? end : addDay(start)
+  const total = start === null ? 1 : days(first, end) + 1
   const byUnit = new Map<string, LeaseOccupancy[]>()
   for (const l of leases) {
-    if (l.startDate <= end && (l.endDate === null || l.endDate >= from)) {
+    if (l.startDate <= end && (l.endDate === null || l.endDate >= first)) {
       byUnit.set(l.unitId, [...(byUnit.get(l.unitId) ?? []), l])
     }
   }
   const full: LeaseOccupancy[] = []
   let partialUnits = 0
   for (const ls of byUnit.values()) {
-    const covered = total === 0 ? 1 : ls.reduce((n, l) => {
-      const s = l.startDate > from ? l.startDate : from
+    const covered = ls.reduce((n, l) => {
+      const s = l.startDate > first ? l.startDate : first
       const e = l.endDate !== null && l.endDate < end ? l.endDate : end
-      return n + Math.max(days(s, e), 0)
+      return n + Math.max(days(s, e) + 1, 0)
     }, 0)
-    if (total === 0 || covered >= total) full.push(ls[0])
+    if (covered >= total) full.push(ls[0])
     else partialUnits += 1
   }
   const people = full.some((l) => l.occupants === null) ? null : full.reduce((n, l) => n + (l.occupants ?? 0), 0)
-  return { fullUnits: full.length, partialUnits, people: full.length ? people : null, partial: partialUnits > 0 }
+  return { fullUnits: full.length, partialUnits, people: full.length ? people : null, partial: partialUnits > 0, unknown: false }
 }
 
-export function analyzeBills(bills: UtilityBill[], leases: LeaseOccupancy[]): BillAnalysis[] {
+export function analyzeBills(bills: UtilityBill[], leases: LeaseOccupancy[], knownFrom: string | null = null): BillAnalysis[] {
   const sorted = [...bills].sort((a, b) => a.periodEnd.localeCompare(b.periodEnd))
   const out: BillAnalysis[] = []
   sorted.forEach((bill, i) => {
     const start = i > 0 ? sorted[i - 1].periodEnd : null
-    const occ = occupancyOver(start, bill.periodEnd, leases)
+    const occ = occupancyOver(start, bill.periodEnd, leases, knownFrom)
+    const comparable = !occ.partial && !occ.unknown && occ.fullUnits > 0
     const withUsage = out.filter((p) => p.usage !== null)
-    const same = withUsage.filter((p) => !p.occupancy.partial && !occ.partial && p.occupancy.fullUnits === occ.fullUnits)
+    const same = comparable
+      ? withUsage.filter((p) => !p.occupancy.partial && !p.occupancy.unknown && p.occupancy.fullUnits === occ.fullUnits)
+      : []
     const avg = same.length ? same.reduce((s, p) => s + (p.usage as number), 0) / same.length : null
+    const overall = withUsage.length ? withUsage.reduce((s, p) => s + (p.usage as number), 0) / withUsage.length : null
     const ratio = avg && bill.usage !== null ? bill.usage / avg : null
+    const ratioAll = overall && bill.usage !== null ? bill.usage / overall : null
 
     let kind: FlagKind | null = null
     let reason: FlagReason | null = null
     let action: string | null = null
     if (bill.usage !== null) {
-      if (occ.partial) {
+      if (occ.unknown) {
+        reason = 'occupancy_unknown'
+        action = 'Occupancy for this period is not recorded, so this bill is not compared.'
+      } else if (occ.partial) {
         reason = 'partial_period'
         action = 'Some units were occupied for only part of this period, so it is not compared with full-period bills.'
+      } else if (occ.fullUnits === 0) {
+        reason = 'vacant'
+        action = 'No unit was occupied for this period; usage is shown but not compared.'
       } else if (ratio !== null && same.length >= MIN_COMPARABLE_BILLS) {
         if (ratio > 1 + HIGH_THRESHOLD) {
           kind = 'high'; reason = 'possible_leak_or_excess'
@@ -107,22 +130,20 @@ export function analyzeBills(bills: UtilityBill[], leases: LeaseOccupancy[]): Bi
         }
       } else if (ratio !== null) {
         reason = 'thin_history'
-        action = `Only ${same.length} earlier bill with the same occupancy to compare; confirm with the next bill.`
-      } else if (withUsage.length > 0) {
-        const all = withUsage.reduce((s, p) => s + (p.usage as number), 0) / withUsage.length
-        if (all > 0 && bill.usage / all > 1 + HIGH_THRESHOLD) {
-          kind = 'high'; reason = 'occupancy_change'
-          action = 'Occupancy differs from earlier bills, so usage per occupied unit is the fair check; confirm with the next bill.'
-        }
+        action = 'One more bill with the same occupancy is needed before we can call a leak.'
+      } else if (ratioAll !== null && ratioAll > 1 + HIGH_THRESHOLD) {
+        kind = 'high'; reason = 'occupancy_change'
+        action = 'Occupancy differs from earlier bills, so usage per occupied unit is the fair check; confirm with the next bill.'
       }
     }
     out.push({
       billId: bill.id, periodStart: start, periodEnd: bill.periodEnd, usage: bill.usage, cost: bill.cost,
       occupancy: occ,
-      usagePerOccupiedUnit: bill.usage !== null && occ.fullUnits > 0 && !occ.partial ? round2(bill.usage / occ.fullUnits) : null,
-      usagePerPerson: bill.usage !== null && occ.people && !occ.partial ? round2(bill.usage / occ.people) : null,
-      trailingAverage: avg === null ? null : round2(avg), comparableBills: same.length,
-      ratioToAverage: ratio === null ? null : round2(ratio),
+      usagePerOccupiedUnit: bill.usage !== null && comparable ? round2(bill.usage / occ.fullUnits) : null,
+      usagePerPerson: bill.usage !== null && comparable && occ.people ? round2(bill.usage / occ.people) : null,
+      trailingAverage: avg === null ? null : round2(avg), overallAverage: overall === null ? null : round2(overall),
+      comparableBills: same.length,
+      ratioToAverage: ratio === null ? null : round2(ratio), ratioToOverall: ratioAll === null ? null : round2(ratioAll),
       flagged: kind !== null, kind, reason, action,
     })
   })
