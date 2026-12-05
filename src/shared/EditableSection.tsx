@@ -1,4 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react'
+import { useOverflowingTables } from './useOverflowingTables'
 
 interface EditableSectionProps {
   title: string
@@ -73,6 +74,7 @@ export function EditableSection({
 }: EditableSectionProps) {
   const [isEditing, setIsEditing] = useState(false)
   const detailsRef = useRef<HTMLDetailsElement>(null)
+  useOverflowingTables(detailsRef)
 
   const startEditing = () => {
     onEditStart?.()
