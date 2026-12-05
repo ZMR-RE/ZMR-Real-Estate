@@ -12,6 +12,7 @@ import { useLeases } from '../leases/useLeases'
 import { getLeaseStatus } from '../leases/leasesQueries'
 import { formatDateOnly } from '../../shared/dateFormat'
 import { getSecurityDepositForLease } from '../securityDeposits/securityDepositsQueries'
+import { tenantsLabel, unitStatusIssue } from '../propertyKpi/occupancy'
 import { UtilityRecordsSection } from '../utilities/UtilityRecordsSection'
 
 interface UnitCardProps {
@@ -119,6 +120,11 @@ export function UnitCard({
     <div className={`unit-card${unit.archived ? ' row-voided' : ''}`}>
       {!isSingleUnit && <h3>{unit.unit_label}</h3>}
       <p>Status: {unit.status || 'Not set'}</p>
+      {!unit.archived && unitStatusIssue(unit.status, currentLeases.length > 0) && (
+        <p className="unit-rent-value--warning" role="status">
+          {unitStatusIssue(unit.status, currentLeases.length > 0)}
+        </p>
+      )}
       <span className={`status-badge ${unit.archived ? 'status-badge-neutral' : 'status-badge-success'}`}>
         {unit.archived ? 'Archived' : 'Active'}
       </span>
@@ -142,7 +148,9 @@ export function UnitCard({
       ) : (
         currentLeases.map((lease) => (
           <div key={lease.id} className="unit-current-lease">
-            <p>Tenant(s): {lease.tenants.map((t) => t.name).join(', ') || '—'}</p>
+            <p className={tenantsLabel(lease.tenants).missing ? 'unit-rent-value--warning' : undefined}>
+              Tenant(s): {tenantsLabel(lease.tenants).text}
+            </p>
             <p className={lease.rent_amount === null ? 'unit-rent-value--warning' : undefined}>
               Rent: {lease.rent_amount !== null ? `${rentFormatter.format(Number(lease.rent_amount))}/mo` : '$0 — Not set up'}
             </p>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../shared/auth/AuthContext'
 import { listUnits, type Unit } from '../units/unitsQueries'
+import { countOccupancy } from './occupancy'
 
 export interface OccupancySnapshot {
   totalUnits: number
@@ -32,13 +33,7 @@ export function useOccupancySnapshot(propertyId: string) {
     })
   }, [accountId, propertyId])
 
-  const byStatus: Record<string, number> = {}
-  for (const unit of units) {
-    byStatus[unit.status] = (byStatus[unit.status] ?? 0) + 1
-  }
-
-  const totalUnits = units.length
-  const rentedUnits = byStatus['Rented'] ?? 0
+  const { byStatus, totalUnits, rentedUnits } = countOccupancy(units)
 
   const snapshot: OccupancySnapshot = {
     totalUnits,
