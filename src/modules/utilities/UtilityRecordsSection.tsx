@@ -1,6 +1,7 @@
 import { useUtilityRecords } from './useUtilityRecords'
 import { UtilityRecordForm } from './UtilityRecordForm'
 import { UtilityRecordList } from './UtilityRecordList'
+import { BuildingMeterNotes } from '../utilityUsage/BuildingMeterNotes'
 import { EditableSection } from '../../shared/EditableSection'
 import type { UtilityRecordInput } from './utilitiesQueries'
 
@@ -38,6 +39,7 @@ export function UtilityRecordsSection({ propertyId, unitId = null }: UtilityReco
       view={
         <>
           {error && <p role="alert">{error}</p>}
+          {unitId && <BuildingMeterNotes propertyId={propertyId} />}
           {loading ? <p>Loading…</p> : <UtilityRecordList records={records} propertyId={propertyId} readOnly editingId={null} saving={saving} onStartEditing={() => {}} onSave={() => {}} onCancel={() => {}} />}
         </>
       }

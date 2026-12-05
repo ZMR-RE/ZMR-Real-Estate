@@ -3179,13 +3179,17 @@ button[type='submit'].transaction-form-secondary-submit:hover:not(:disabled) {
 }
 
 /* Utility usage vs occupancy (roadmap 7.56). Theme tokens only. */
-.usage-chart { display: flex; align-items: flex-end; gap: 4px; height: 160px; margin: 12px 0; padding-top: 18px; border-bottom: 1px solid var(--border); }
-.usage-chart-col { flex: 1 1 0; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; position: relative; }
+.usage-chart { display: flex; align-items: stretch; gap: 3px; height: 190px; margin: 12px 0 8px; border-bottom: 1px solid var(--border); }
+.usage-chart-col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; position: relative; }
+.usage-chart-plot { flex: 1 1 auto; width: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-height: 0; }
 .usage-chart-bar { width: 100%; max-width: 46px; background: var(--accent); border-radius: 3px 3px 0 0; min-height: 2px; }
 .usage-chart-bar.is-high { background: var(--danger); }
 .usage-chart-bar.is-low { background: var(--warning); }
-.usage-chart-value { font-size: 12px; color: var(--text-h); }
-.usage-chart-label { position: absolute; bottom: -20px; font-size: 11px; color: var(--text); white-space: nowrap; }
+.usage-chart-value { font-size: 12px; line-height: 14px; color: var(--text-h); white-space: nowrap; }
+.usage-chart-col.is-last .usage-chart-value { align-self: flex-end; }
+.usage-chart-label { flex: 0 0 18px; font-size: 11px; line-height: 18px; color: var(--text); white-space: nowrap; width: 100%; text-align: center; overflow: visible; position: relative; }
+.usage-chart-col.is-last .usage-chart-label { text-align: right; }
+.usage-chart + .usage-meter-note { margin-top: 12px; }
 .usage-section { margin-top: 8px; padding-bottom: 20px; }
 .usage-meter-note { color: var(--text-h); margin: 8px 0; }
 .usage-flag { border-left: 4px solid var(--danger); background: var(--danger-bg); color: var(--text-h); padding: 10px 12px; margin: 12px 0; }
@@ -3194,7 +3198,14 @@ button[type='submit'].transaction-form-secondary-submit:hover:not(:disabled) {
 .usage-table tr.usage-row-flag:hover td { background: var(--danger-border); }
 .usage-bill-form { display: grid; gap: 8px; margin-top: 12px; }
 .usage-bill-form-actions { display: flex; gap: 8px; }
+/* The table scrolls inside its own box, so wide columns and Archive are always reachable and long
+   histories keep a sticky header. */
+.usage-table { overflow: auto; max-height: 420px; }
+.usage-table table { display: table; min-width: 780px; margin-top: 0; }
+.usage-table th { position: sticky; top: 0; background: var(--surface); z-index: 1; }
 @media (max-width: 600px) {
+  .usage-table table { min-width: 0; }
+  .usage-table th { position: static; }
   .usage-table thead { display: none; }
   .usage-table table, .usage-table tbody, .usage-table tr, .usage-table td { display: block; width: 100%; }
   .usage-table td { display: flex; justify-content: space-between; gap: 12px; }
@@ -3202,3 +3213,4 @@ button[type='submit'].transaction-form-secondary-submit:hover:not(:disabled) {
 }
 .usage-hint { font-size: 12px; color: var(--text); margin: 4px 0; }
 .usage-meter-form { display: grid; gap: 8px; margin: 12px 0; border: 1px solid var(--border); border-radius: 6px; padding: 12px; }
+.usage-building-notes { margin: 8px 0; padding-left: 18px; color: var(--text-h); }

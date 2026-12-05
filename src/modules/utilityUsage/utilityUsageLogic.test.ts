@@ -25,9 +25,10 @@ describe('analyzeBills', () => {
     expect(r[6].reason).toBe('partial_period')
     expect(r[6].usagePerOccupiedUnit).toBeNull()
   })
-  it('Nov 19 is an occupancy change, 5.67 per unit, per person unknown', () => {
+  it('Nov 19 has no confirmed earlier occupancy: says so, 5.67 per unit, per person unknown', () => {
     const n = r[7]
-    expect(n.reason).toBe('occupancy_change')
+    expect(n.reason).toBe('earlier_unconfirmed')
+    expect(n.action).toMatch(/no confirmed occupancy/)
     expect(n.usagePerOccupiedUnit).toBe(5.67)
     expect(n.usagePerPerson).toBeNull()
     expect(n.overallAverage).toBe(5)
@@ -118,5 +119,15 @@ describe('fixed usage unit per utility', () => {
     expect(usageUnitFor('Gas, top floor')).toBe('therms')
     expect(usageUnitFor('Electric, 30-bill layout test')).toBe('kWh')
     expect(usageUnitFor('Trash')).toBeNull()
+  })
+})
+
+describe('wording when earlier occupancy is known but different', () => {
+  it('keeps "differs" only when an earlier bill had known occupancy', () => {
+    const l = [moveIn('u1', '2020-01-01'), moveIn('u2', '2026-09-01')]
+    const bills = [['2026-01-01', 5], ['2026-03-01', 5], ['2026-05-01', 5], ['2026-11-19', 20]].map(([d, u], i) => ({ id: `${i}`, periodEnd: d as string, usage: u as number, cost: null }))
+    const x = analyzeBills(bills, l, '2000-01-01')
+    expect(x[3].reason).toBe('occupancy_change')
+    expect(x[3].action).toMatch(/differs/)
   })
 })

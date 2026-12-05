@@ -4,6 +4,7 @@ import { UsageBillForm } from './UsageBillForm'
 import { UsageBillTable } from './UsageBillTable'
 import { useUtilityUsage } from './useUtilityUsage'
 import type { DocOption } from './utilityUsageQueries'
+import { attributionNote } from './utilityUsageLogic'
 import { MeterSettingsForm } from './MeterSettingsForm'
 
 interface Props { propertyId: string; utilityRecordId: string; utilityType: string; editing: boolean }
@@ -21,7 +22,12 @@ export function UtilityUsage({ propertyId, utilityRecordId, utilityType, editing
       {u.error && <p role="alert">{u.error}</p>}
       {hasBills && <UsageChart rows={u.analysis} unit={u.usageUnit} />}
       {hasBills && <UsageBillTable docs={docMap} rows={u.analysis} unit={u.usageUnit} scope={u.meter.meter_scope} sharedUnits={u.units.filter((x) => (u.meter.shared_unit_ids ?? []).includes(x.id)).map((x) => x.unit_label)} editing={editing} onArchive={u.removeBill} />}
-      {!hasBills && !editing && u.meter.meter_scope && <p className="usage-meter-note">{u.meter.meter_scope === 'building' ? 'One meter for the whole building: usage cannot be pinned on one tenant.' : ''}</p>}
+      {!hasBills && (
+        <>
+          {u.meter.meter_scope && <p className="usage-meter-note">{attributionNote(u.meter.meter_scope, u.units.filter((x) => (u.meter.shared_unit_ids ?? []).includes(x.id)).map((x) => x.unit_label))}</p>}
+          <p className="usage-hint">No bills entered yet.</p>
+        </>
+      )}
       {editing && (
         <>
           <MeterSettingsForm key={JSON.stringify(u.meter)} recordId={utilityRecordId} initial={u.meter} units={u.units} saving={u.saving} onSave={u.saveMeter} />

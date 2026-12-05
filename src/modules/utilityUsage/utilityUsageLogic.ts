@@ -28,7 +28,7 @@ export interface Occupancy {
 
 export type FlagKind = 'high' | 'low'
 export type FlagReason =
-  | 'possible_leak_or_excess' | 'occupancy_change' | 'drop' | 'thin_history' | 'partial_period' | 'occupancy_unknown' | 'vacant'
+  | 'possible_leak_or_excess' | 'occupancy_change' | 'drop' | 'thin_history' | 'partial_period' | 'occupancy_unknown' | 'vacant' | 'earlier_unconfirmed'
 
 export interface BillAnalysis {
   billId: string
@@ -133,8 +133,15 @@ export function analyzeBills(bills: UtilityBill[], leases: LeaseOccupancy[], kno
         reason = 'thin_history'
         action = 'One more bill with the same occupancy is needed before we can call a leak.'
       } else if (ratioAll !== null && ratioAll > 1 + HIGH_THRESHOLD) {
-        kind = 'high'; reason = 'occupancy_change'
-        action = 'Occupancy differs from earlier bills, so usage per occupied unit is the fair check; confirm with the next bill.'
+        kind = 'high'
+        const earlierKnown = out.some((p) => p.usage !== null && !p.occupancy.unknown && !p.occupancy.partial)
+        if (earlierKnown) {
+          reason = 'occupancy_change'
+          action = 'Occupancy differs from earlier bills, so usage per occupied unit is the fair check; confirm with the next bill.'
+        } else {
+          reason = 'earlier_unconfirmed'
+          action = 'Earlier bills have no confirmed occupancy to compare with, so this is not called a leak yet; check the next bill.'
+        }
       }
     }
     out.push({
