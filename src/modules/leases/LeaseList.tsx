@@ -12,7 +12,7 @@ interface LeaseListProps {
   endingId?: string | null
   saving?: boolean
   onStartEditing?: (id: string) => void
-  onSave?: (id: string, input: Pick<LeaseInput, 'startDate' | 'endDate' | 'rentAmount' | 'lateFee' | 'moveInFee'>) => void
+  onSave?: (id: string, input: Pick<LeaseInput, 'startDate' | 'endDate' | 'rentAmount' | 'lateFee' | 'moveInFee' | 'occupantCount'>) => void
   onCancelEdit?: () => void
   onStartEnding?: (id: string) => void
   onEndLease?: (id: string, endDate: string, endReason: string | null) => void
@@ -94,7 +94,7 @@ function LeaseEditForm({
 }: {
   lease: Lease
   saving: boolean
-  onSave: (input: Pick<LeaseInput, 'startDate' | 'endDate' | 'rentAmount' | 'lateFee' | 'moveInFee'>) => void
+  onSave: (input: Pick<LeaseInput, 'startDate' | 'endDate' | 'rentAmount' | 'lateFee' | 'moveInFee' | 'occupantCount'>) => void
   onCancel: () => void
 }) {
   const [startDate, setStartDate] = useState(lease.start_date)
@@ -102,6 +102,7 @@ function LeaseEditForm({
   const [rentAmount, setRentAmount] = useState(lease.rent_amount ?? '')
   const [lateFee, setLateFee] = useState(lease.late_fee ?? '')
   const [moveInFee, setMoveInFee] = useState(lease.move_in_fee ?? '')
+  const [occupantCount, setOccupantCount] = useState(lease.occupant_count == null ? '' : String(lease.occupant_count))
 
   return (
     <div className="inline-form">
@@ -152,6 +153,17 @@ function LeaseEditForm({
         onChange={(e) => setMoveInFee(e.target.value)}
       />
 
+      <label htmlFor={`lease_edit_occupants_${lease.id}`}>People living on this lease</label>
+      <input
+        id={`lease_edit_occupants_${lease.id}`}
+        type="number"
+        min="0"
+        step="1"
+        inputMode="numeric"
+        value={occupantCount}
+        onChange={(e) => setOccupantCount(e.target.value)}
+      />
+
       <button
         type="button"
         disabled={saving || !startDate}
@@ -162,6 +174,7 @@ function LeaseEditForm({
             rentAmount: rentAmount || null,
             lateFee: lateFee || null,
             moveInFee: moveInFee || null,
+            occupantCount: occupantCount || null,
           })
         }
       >
@@ -204,6 +217,7 @@ export function LeaseList({
             <th>Rent</th>
             <th>Late fee</th>
             <th>Move-in fee</th>
+            <th>People</th>
             <th>Status</th>
             {!readOnly && <th></th>}
           </tr>
@@ -243,6 +257,7 @@ export function LeaseList({
                 <td data-label="Rent">{formatMoney(lease.rent_amount)}</td>
                 <td data-label="Late fee">{formatMoney(lease.late_fee)}</td>
                 <td data-label="Move-in fee">{formatMoney(lease.move_in_fee)}</td>
+                <td data-label="People">{lease.occupant_count ?? 'Not confirmed'}</td>
                 <td data-label="Status">
                   <span className={`status-badge ${STATUS_BADGE_VARIANTS[status]}`}>
                     {status === 'upcoming' ? 'Upcoming' : status === 'active' ? 'Active' : 'Ended'}

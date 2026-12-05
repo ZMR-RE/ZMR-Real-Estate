@@ -52,6 +52,7 @@ export async function createLease(
         rent_amount: input.rentAmount,
         late_fee: input.lateFee,
         move_in_fee: input.moveInFee,
+        occupant_count: input.occupantCount ? Number(input.occupantCount) : null,
         start_date: input.startDate,
         end_date: input.endDate,
       })

@@ -2,15 +2,17 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../../shared/auth/AuthContext'
 import { analyzeBills, type LeaseOccupancy } from './utilityUsageLogic'
 import {
-  archiveBill, createBill, getMeterSettings, listBills, listLeaseOccupancy, saveMeterSettings,
-  type BillInput, type MeterSettings, type UtilityBillRow,
+  archiveBill, createBill, getMeterSettings, listBills, listDocOptions, listLeaseOccupancy, listUnitOptions, saveMeterSettings,
+  type BillInput, type DocOption, type UnitOption, type MeterSettings, type UtilityBillRow,
 } from './utilityUsageQueries'
 
 export function useUtilityUsage(propertyId: string, utilityRecordId: string) {
   const { accountId } = useAuth()
   const [bills, setBills] = useState<UtilityBillRow[]>([])
   const [leases, setLeases] = useState<LeaseOccupancy[]>([])
-  const [meter, setMeter] = useState<MeterSettings>({ meter_scope: null, occupancy_known_from: null, meter_note: null })
+  const [meter, setMeter] = useState<MeterSettings>({ meter_scope: null, occupancy_known_from: null, meter_note: null, shared_unit_ids: null })
+  const [units, setUnits] = useState<UnitOption[]>([])
+  const [docs, setDocs] = useState<DocOption[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -18,10 +20,12 @@ export function useUtilityUsage(propertyId: string, utilityRecordId: string) {
   const refresh = useCallback(async () => {
     if (!accountId) return
     setLoading(true)
-    const [b, m, l] = await Promise.all([
+    const [b, m, l, un, dc] = await Promise.all([
       listBills(accountId, utilityRecordId),
       getMeterSettings(utilityRecordId),
       listLeaseOccupancy(accountId, propertyId),
+      listUnitOptions(accountId, propertyId),
+      listDocOptions(accountId, propertyId),
     ])
     setLoading(false)
     if (b.error || m.error) { setError((b.error ?? m.error)?.message ?? 'Could not load usage'); return }
@@ -29,6 +33,8 @@ export function useUtilityUsage(propertyId: string, utilityRecordId: string) {
     setBills(b.data ?? [])
     if (m.data) setMeter(m.data)
     setLeases(l)
+    setUnits(un)
+    setDocs(dc)
   }, [accountId, propertyId, utilityRecordId])
 
   useEffect(() => { refresh() }, [refresh])
@@ -52,5 +58,5 @@ export function useUtilityUsage(propertyId: string, utilityRecordId: string) {
   const removeBill = (id: string) => run(() => archiveBill(id))
   const saveMeter = (input: MeterSettings) => run(() => saveMeterSettings(utilityRecordId, input))
 
-  return { bills, analysis, meter, usageUnit, loading, error, saving, addBill, removeBill, saveMeter }
+  return { units, docs, bills, analysis, meter, usageUnit, loading, error, saving, addBill, removeBill, saveMeter }
 }

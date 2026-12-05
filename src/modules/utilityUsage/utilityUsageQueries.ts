@@ -23,6 +23,7 @@ export interface MeterSettings {
   meter_scope: MeterScope | null
   occupancy_known_from: string | null
   meter_note: string | null
+  shared_unit_ids: string[] | null
 }
 
 const BILL_COLUMNS = 'id, utility_record_id, period_end, usage, usage_unit, cost, source_document_id'
@@ -54,7 +55,7 @@ export async function archiveBill(id: string) {
 export async function getMeterSettings(utilityRecordId: string) {
   return supabase
     .from('utility_records')
-    .select('meter_scope, occupancy_known_from, meter_note')
+    .select('meter_scope, occupancy_known_from, meter_note, shared_unit_ids')
     .eq('id', utilityRecordId)
     .single<MeterSettings>()
 }
@@ -79,4 +80,15 @@ export async function listLeaseOccupancy(accountId: string, propertyId: string):
     .eq('archived', false)
     .returns<LeaseRow[]>()
   return (data ?? []).map((l) => ({ unitId: l.unit_id, startDate: l.start_date, endDate: l.end_date, occupants: l.occupant_count }))
+}
+
+export interface UnitOption { id: string; unit_label: string }
+export async function listUnitOptions(accountId: string, propertyId: string) {
+  const { data } = await supabase.from('units').select('id, unit_label').eq('account_id', accountId).eq('property_id', propertyId).eq('archived', false).order('unit_label').returns<UnitOption[]>()
+  return data ?? []
+}
+export interface DocOption { id: string; label: string | null; category: string }
+export async function listDocOptions(accountId: string, propertyId: string) {
+  const { data } = await supabase.from('documents').select('id, label, category').eq('account_id', accountId).eq('property_id', propertyId).order('uploaded_at', { ascending: false }).limit(200).returns<DocOption[]>()
+  return data ?? []
 }

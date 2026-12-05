@@ -10,13 +10,13 @@ function occupancyText(r: BillAnalysis) {
   return `${r.occupancy.fullUnits} unit${r.occupancy.fullUnits === 1 ? '' : 's'}`
 }
 
-interface Props { rows: BillAnalysis[]; unit: string; scope: MeterScope | null; editing: boolean; onArchive: (id: string) => void }
+interface Props { rows: BillAnalysis[]; unit: string; scope: MeterScope | null; sharedUnits: string[]; editing: boolean; onArchive: (id: string) => void }
 
-export function UsageBillTable({ rows, unit, scope, editing, onArchive }: Props) {
+export function UsageBillTable({ rows, unit, scope, sharedUnits, editing, onArchive }: Props) {
   const flagged = [...rows].reverse().find((r) => r.flagged)
   return (
     <>
-      {scope && <p className="usage-meter-note">{attributionNote(scope)}</p>}
+      {scope && <p className="usage-meter-note">{attributionNote(scope, sharedUnits)}</p>}
       {flagged && (
         <div className={`usage-flag${flagged.kind === 'low' ? ' is-low' : ''}`} role="status">
           <b>

@@ -1,16 +1,17 @@
 import { useState, type FormEvent } from 'react'
 import { CurrencyAmountInput } from '../../shared/CurrencyAmountInput'
-import type { BillInput } from './utilityUsageQueries'
+import type { BillInput, DocOption } from './utilityUsageQueries'
 
-interface Props { defaultUnit: string; saving: boolean; onSave: (input: BillInput) => Promise<boolean>; onCancel: () => void }
+interface Props { docs: DocOption[]; defaultUnit: string; saving: boolean; onSave: (input: BillInput) => Promise<boolean>; onCancel: () => void }
 
 const USAGE_PATTERN = /^\d+(\.\d{1,2})?$/
 
-export function UsageBillForm({ defaultUnit, saving, onSave, onCancel }: Props) {
+export function UsageBillForm({ docs, defaultUnit, saving, onSave, onCancel }: Props) {
   const [date, setDate] = useState('')
   const [usage, setUsage] = useState('')
   const [unit, setUnit] = useState(defaultUnit)
   const [cost, setCost] = useState('')
+  const [docId, setDocId] = useState('')
   const [error, setError] = useState<string | null>(null)
 
   const submit = async (e: FormEvent) => {
@@ -22,7 +23,7 @@ export function UsageBillForm({ defaultUnit, saving, onSave, onCancel }: Props) 
       usage: usage === '' ? null : Number(usage),
       usage_unit: unit.trim() || null,
       cost: cost === '' ? null : Number(cost),
-      source_document_id: null,
+      source_document_id: docId || null,
     })
     if (ok) { setDate(''); setUsage(''); setCost('') }
   }
@@ -38,6 +39,11 @@ export function UsageBillForm({ defaultUnit, saving, onSave, onCancel }: Props) 
       <input id="ub_unit" value={unit} onChange={(e) => setUnit(e.target.value)} />
       <label htmlFor="ub_cost">Cost ($)</label>
       <CurrencyAmountInput id="ub_cost" value={cost} onValueChange={setCost} />
+      <label htmlFor="ub_doc">Bill document (from this property's Documents)</label>
+      <select id="ub_doc" value={docId} onChange={(e) => setDocId(e.target.value)}>
+        <option value="">None</option>
+        {docs.map((d) => <option key={d.id} value={d.id}>{d.label ?? d.category}</option>)}
+      </select>
       {error && <p role="alert">{error}</p>}
       <div className="usage-bill-form-actions">
         <button type="submit" disabled={saving || !date}>{saving ? 'Saving…' : 'Save'}</button>

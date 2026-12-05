@@ -13,6 +13,7 @@ export interface Lease {
   rent_amount: string | null
   late_fee: string | null
   move_in_fee: string | null
+  occupant_count?: number | null
   start_date: string
   end_date: string | null
   end_reason: string | null
@@ -34,6 +35,8 @@ export interface LeaseInput {
   rentAmount: string | null
   lateFee: string | null
   moveInFee: string | null
+  // People living on the lease; null = not confirmed (never 0).
+  occupantCount?: string | null
 }
 
 interface LeaseRow {
@@ -43,6 +46,7 @@ interface LeaseRow {
   rent_amount: string | null
   late_fee: string | null
   move_in_fee: string | null
+  occupant_count?: number | null
   start_date: string
   end_date: string | null
   end_reason: string | null
@@ -52,7 +56,7 @@ interface LeaseRow {
 }
 
 const LEASE_COLUMNS = `
-  id, property_id, unit_id, rent_amount, late_fee, move_in_fee, start_date, end_date, end_reason, archived, created_at,
+  id, property_id, unit_id, rent_amount, late_fee, move_in_fee, occupant_count, start_date, end_date, end_reason, archived, created_at,
   lease_tenants(tenant:tenants(id, name))
 `
 
@@ -96,7 +100,7 @@ export async function listLeasesForUnit(accountId: string, unitId: string) {
 // for a mistaken entry.
 export async function updateLease(
   id: string,
-  input: Pick<LeaseInput, 'startDate' | 'endDate' | 'rentAmount' | 'lateFee' | 'moveInFee'>,
+  input: Pick<LeaseInput, 'startDate' | 'endDate' | 'rentAmount' | 'lateFee' | 'moveInFee' | 'occupantCount'>,
 ) {
   return supabase
     .from('leases')
@@ -106,6 +110,7 @@ export async function updateLease(
       rent_amount: input.rentAmount,
       late_fee: input.lateFee,
       move_in_fee: input.moveInFee,
+      occupant_count: input.occupantCount === undefined ? undefined : input.occupantCount === null ? null : Number(input.occupantCount),
     })
     .eq('id', id)
 }
@@ -223,7 +228,7 @@ export async function listLeasesForTenant(accountId: string, tenantId: string) {
     .from('lease_tenants')
     .select(
       `lease:leases!inner(
-        id, property_id, unit_id, rent_amount, late_fee, move_in_fee, start_date, end_date, end_reason, archived,
+        id, property_id, unit_id, rent_amount, late_fee, move_in_fee, occupant_count, start_date, end_date, end_reason, archived,
         lease_tenants(tenant:tenants(id, name)),
         unit:units(unit_label),
         property:properties(address)

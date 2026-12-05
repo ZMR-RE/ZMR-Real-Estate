@@ -16,7 +16,7 @@ interface LeaseFormProps {
   onSave: (input: LeaseInput) => void
   onCancel: () => void
   // Resuming an unfinished tenancy: start from its saved dates, rent and fees.
-  initial?: Partial<Pick<LeaseInput, 'startDate' | 'endDate' | 'rentAmount' | 'lateFee' | 'moveInFee'>>
+  initial?: Partial<Pick<LeaseInput, 'startDate' | 'endDate' | 'rentAmount' | 'lateFee' | 'moveInFee' | 'occupantCount'>>
   // Adding co-tenants to an existing tenancy: people only — its rent, dates
   // and fees stay as they are, so no dates or rent fields are shown.
   tenantsOnly?: boolean
@@ -45,6 +45,7 @@ export function LeaseForm({ tenantOptions, onCreateTenant, saving, todayDateStri
   const [rentAmount, setRentAmount] = useState(initial?.rentAmount ?? '')
   const [lateFee, setLateFee] = useState(initial?.lateFee ?? '')
   const [moveInFee, setMoveInFee] = useState(initial?.moveInFee ?? '')
+  const [occupantCount, setOccupantCount] = useState(initial?.occupantCount ?? '')
   // Same-name people show their details in the picker, so the right one is chosen.
   const pickerOptions = withSameNameDetails(tenantOptions)
 
@@ -113,6 +114,7 @@ export function LeaseForm({ tenantOptions, onCreateTenant, saving, todayDateStri
       rentAmount: rentAmount || null,
       lateFee: lateFee || null,
       moveInFee: moveInFee || null,
+      occupantCount: occupantCount || null,
     })
   }
 
@@ -245,6 +247,17 @@ export function LeaseForm({ tenantOptions, onCreateTenant, saving, todayDateStri
             inputMode="decimal"
             value={moveInFee}
             onChange={(e) => setMoveInFee(e.target.value)}
+          />
+
+          <label htmlFor="lease_occupant_count">People living on this lease</label>
+          <input
+            id="lease_occupant_count"
+            type="number"
+            min="0"
+            step="1"
+            inputMode="numeric"
+            value={occupantCount}
+            onChange={(e) => setOccupantCount(e.target.value)}
           />
         </>
       )}

@@ -134,7 +134,7 @@ export function useLeases(propertyId: string, unitId: string) {
     await refresh()
   }
 
-  const save = async (id: string, input: Pick<LeaseInput, 'startDate' | 'endDate' | 'rentAmount' | 'lateFee' | 'moveInFee'>) => {
+  const save = async (id: string, input: Pick<LeaseInput, 'startDate' | 'endDate' | 'rentAmount' | 'lateFee' | 'moveInFee' | 'occupantCount'>) => {
     setSaving(true)
     const { error: saveError } = await updateLease(id, input)
     setSaving(false)

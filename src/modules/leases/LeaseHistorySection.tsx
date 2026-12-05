@@ -11,7 +11,7 @@ interface LeaseHistorySectionProps {
   saving: boolean
   todayDateString: string
   onStartEditing: (id: string) => void
-  onSave: (id: string, input: Pick<LeaseInput, 'startDate' | 'endDate' | 'rentAmount' | 'lateFee' | 'moveInFee'>) => void
+  onSave: (id: string, input: Pick<LeaseInput, 'startDate' | 'endDate' | 'rentAmount' | 'lateFee' | 'moveInFee' | 'occupantCount'>) => void
   onCancelForm: () => void
   onStartEnding: (id: string) => void
   onEndLease: (id: string, endDate: string, endReason: string | null) => void
