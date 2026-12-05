@@ -11,9 +11,9 @@ function occupancyText(r: BillAnalysis) {
   return `${r.occupancy.fullUnits} unit${r.occupancy.fullUnits === 1 ? '' : 's'}`
 }
 
-interface Props { rows: BillAnalysis[]; unit: string; scope: MeterScope | null; sharedUnits: string[]; editing: boolean; onArchive: (id: string) => void }
+interface Props { docLabels: Record<string, string | null>; rows: BillAnalysis[]; unit: string; scope: MeterScope | null; sharedUnits: string[]; editing: boolean; onArchive: (id: string) => void }
 
-export function UsageBillTable({ rows, unit, scope, sharedUnits, editing, onArchive }: Props) {
+export function UsageBillTable({ docLabels, rows, unit, scope, sharedUnits, editing, onArchive }: Props) {
   const flagged = latestFlag(rows)
   return (
     <>
@@ -29,7 +29,7 @@ export function UsageBillTable({ rows, unit, scope, sharedUnits, editing, onArch
       )}
       <div className="table-scroll usage-table">
         <table>
-          <thead><tr><th>Bill date</th><th>Usage{unit ? ` (${unit})` : ''}</th><th>Cost</th><th>Occupied for the period</th><th>Per occupied unit</th><th>Per person</th>{editing && <th></th>}</tr></thead>
+          <thead><tr><th>Bill date</th><th>Usage{unit ? ` (${unit})` : ''}</th><th>Cost</th><th>Occupied for the period</th><th>Per occupied unit</th><th>Per person</th><th>Bill document</th>{editing && <th></th>}</tr></thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.billId} className={r.flagged ? 'usage-row-flag' : undefined}>
@@ -39,6 +39,7 @@ export function UsageBillTable({ rows, unit, scope, sharedUnits, editing, onArch
                 <td data-label="Occupied">{occupancyText(r)}</td>
                 <td data-label="Per unit">{num(r.usagePerOccupiedUnit)}</td>
                 <td data-label="Per person">{num(r.usagePerPerson)}</td>
+                <td data-label="Bill document">{r.billId in docLabels ? (docLabels[r.billId] ?? 'Attached') : 'None attached'}</td>
                 {editing && <td><button type="button" onClick={() => { if (window.confirm('Archive this bill? It leaves the chart and the comparison.')) onArchive(r.billId) }}>Archive</button></td>}
               </tr>
             ))}
