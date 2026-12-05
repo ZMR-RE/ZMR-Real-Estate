@@ -28,14 +28,14 @@ export function useUtilityUsage(propertyId: string, utilityRecordId: string) {
       listDocOptions(accountId, propertyId),
     ])
     setLoading(false)
-    const failed = b.error ?? m.error ?? l.error
+    const failed = b.error ?? m.error ?? l.error ?? un.error ?? dc.error
     if (failed) { setError(failed.message || 'Could not load usage'); return }
     setError(null)
     setBills(b.data ?? [])
     if (m.data) setMeter(m.data)
     setLeases(l.data)
-    setUnits(un)
-    setDocs(dc)
+    setUnits(un.data)
+    setDocs(dc.data)
   }, [accountId, propertyId, utilityRecordId])
 
   useEffect(() => { refresh() }, [refresh])
